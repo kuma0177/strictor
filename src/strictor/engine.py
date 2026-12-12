@@ -1,4 +1,4 @@
-"""Deterministic checks. No model calls happen here: the same input always gives the same result."""
+"""Runs rule checks on file contents. No network access or model calls."""
 
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ def _regex_matches(rule: Rule, text: str) -> list[tuple[int, int]]:
 
 
 def ast_grep_binary() -> str | None:
-    # Deliberately not `sg`: on many Linux systems that is the shadow-utils group command.
+    # Not `sg`: on many Linux systems that name belongs to the shadow-utils group command.
     return shutil.which("ast-grep")
 
 

@@ -1,4 +1,4 @@
-"""strictor command line."""
+"""Command-line interface."""
 
 from __future__ import annotations
 
@@ -119,7 +119,7 @@ def cmd_add(args) -> int:
         problems = [f"{r.kind} example {r.example!r}" for r in engine.run_examples(rule) if not r.ok]
     else:
         from strictor.compiler import CompileError, compile_rule
-        out(f"Compiling rule with {color('the model', 'bold')} (once; the saved check runs offline)…")
+        out("Asking the model to draft a check. It is only used now; the saved rule runs without it.")
         try:
             rule, problems = compile_rule(args.rule, root, scope, args.severity, send_context=not args.no_context)
         except CompileError as exc:
@@ -304,7 +304,7 @@ def cmd_install(args) -> int:
                 warn(f"{path} already exists and isn't Strictor's. Add this line to it:\n    {args.command} check --staged")
     if not args.remove:
         out()
-        out(f"Add the CI gate too, so nothing gets around it: {color('strictor check --format github', 'cyan')}")
+        out(f"Also run {color('strictor check --format github', 'cyan')} in CI. Local hooks can be skipped; CI can't.")
     return 0
 
 
@@ -354,7 +354,7 @@ def cmd_hook(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="strictor",
-        description="Plain-English rules, compiled into checks, enforced on your coding agents.",
+        description="Check code against your team's rules, in Claude Code hooks, git and CI.",
     )
     p.add_argument("--version", action="version", version=f"strictor {__version__}")
     sub = p.add_subparsers(dest="command", required=True, metavar="<command>")

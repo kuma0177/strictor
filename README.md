@@ -1,117 +1,98 @@
 <p align="center">
-  <img src="docs/assets/hero.svg" alt="Strictor: let your coding agents move fast, without breaking your rules" width="100%">
+  <img src="docs/assets/hero.svg" alt="Strictor checks code written by AI coding agents against your team's rules" width="100%">
 </p>
 
-<p align="center">
-  <a href="#-try-it-in-60-seconds">Quickstart</a> ·
-  <a href="#-how-it-works">How it works</a> ·
-  <a href="#-writing-rules">Writing rules</a> ·
-  <a href="#-security-pack">Security pack</a> ·
-  <a href="#-ci">CI</a> ·
-  <a href="#-commands">Commands</a> ·
-  <a href="#-faq">FAQ</a>
-</p>
+# Strictor
 
----
+Strictor checks code against rules your team writes down, and runs those checks where coding agents work: after each file edit in Claude Code, before the agent ends its turn, in a git pre-commit hook, and in CI.
 
-You told the agent the rule. It's in `CLAUDE.md`. Twenty-five steps later, while fixing a failing test, it writes this anyway:
+A rule is a small TOML file with a regex check and examples of code it should and shouldn't flag. You can write the check yourself or describe the rule in English and have a model draft it. Checks run locally with no network access and no model calls.
 
-```ts
-const rows = await db.query("SELECT * FROM invoices WHERE id = $1", [id]);   // no tenant_id: cross-customer data leak
-```
+Strictor is pre-alpha (v0.1). It needs Python 3.11 or newer and has no dependencies.
 
-That's because rules in `CLAUDE.md`, `.claude/rules/` and `AGENTS.md` are **context the model may forget, not enforcement**.
+## Contents
 
-**Strictor turns your rules into checks the agent can't skip.** You write the rule in plain English; Strictor compiles it into a small, tested check that runs in milliseconds, then enforces it after every edit, before every commit and on every PR.
+- [Install](#install)
+- [Try the demo](#try-the-demo)
+- [Set up a repo](#set-up-a-repo)
+- [How the checks run](#how-the-checks-run)
+- [Writing rules](#writing-rules)
+- [Scanning agent configuration](#scanning-agent-configuration)
+- [CI](#ci)
+- [Command reference](#command-reference)
+- [Limitations](#limitations)
+- [Development](#development)
 
-- 🧭 **The agent fixes its own mistakes.** It's told the rule, the line and the fix seconds after the edit.
-- 🧱 **Nothing gets around it.** Commits with violations are blocked, and the agent can't edit the rules or use `--no-verify`.
-- 🧪 **Every rule proves itself.** Each one ships with examples it must flag and must allow; `strictor test` checks them.
-- 🛡️ **It checks the agent's own config.** The security pack flags poisoned settings, hooks, skills and MCP servers.
-- 🪶 **Zero dependencies.** Pure Python 3.11+, runs offline. The model is only used once, when you write a rule.
-
----
-
-## ⚡ Try it in 60 seconds
+## Install
 
 ```bash
-pipx install git+https://github.com/kuma0177/strictor.git     # or: pip install git+https://...
+pipx install git+https://github.com/kuma0177/strictor.git
+```
 
-git clone https://github.com/kuma0177/strictor.git && cd strictor/examples/saas-api
+`pip install git+https://github.com/kuma0177/strictor.git` also works.
+
+## Try the demo
+
+`examples/saas-api` is a small TypeScript API with five rules and a few files that break them.
+
+```bash
+git clone https://github.com/kuma0177/strictor.git
+cd strictor/examples/saas-api
 strictor check
 ```
 
-The demo is a small API with five rules and a few planted mistakes:
-
 <p align="center"><img src="docs/assets/term-check.svg" alt="strictor check output listing five violations in the demo repo" width="100%"></p>
 
-`error` rules block commits; `warn` rules only advise. Exit code is `1` when anything blocking is found.
+Rules with `severity = 'error'` make the command exit with status 1. Rules with `severity = 'warn'` are reported but don't change the exit status.
 
-### Use it in your own repo
+## Set up a repo
 
 ```bash
 cd your-repo
-strictor init                    # creates .strictor/rules/ with a starter rule (no hardcoded secrets)
+strictor init
 strictor add "Never query the database without a tenant_id filter" --scope "src/billing/**"
-strictor install                 # wires up Claude Code hooks + the git pre-commit gate
-git add .strictor .claude && git commit -m "Add Strictor rules"
+strictor install
 ```
 
-Commit `.strictor/` and `.claude/settings.json`, and everyone who clones the repo (and their agents) gets the same rules.
+- `init` creates `.strictor/rules/` and adds one starter rule that looks for hardcoded AWS keys, private keys and common API tokens.
+- `add` creates a rule. See [Writing rules](#writing-rules).
+- `install` adds hooks to `.claude/settings.json` and writes `.git/hooks/pre-commit`. Existing hooks in `settings.json` are kept. An existing `pre-commit` file that Strictor didn't write is left alone, and the command prints the line to add to it.
 
----
+Commit `.strictor/` and `.claude/settings.json` so the rules and hooks apply for everyone who clones the repo. Each person still needs `strictor` installed; the git hook prints a notice and skips the check if it isn't.
 
-## 🔁 How it works
+## How the checks run
 
-<p align="center"><img src="docs/assets/layers.svg" alt="Five enforcement layers: after each edit, before the agent finishes, always guarding the rules, on commit, and on every PR" width="100%"></p>
+<p align="center"><img src="docs/assets/layers.svg" alt="Where checks run: after each edit, before the agent finishes, on protected files, on commit, and in CI" width="100%"></p>
 
-Here's what Claude Code reads right after it edits `src/billing/invoices.ts` in the demo. It's the hook's real output, which goes straight back into the agent's context:
+1. **After each edit.** A `PostToolUse` hook checks the file Claude Code just edited. If it breaks a rule, the hook exits with status 2, and Claude Code passes its output back to the model.
+2. **Before the agent stops.** A `Stop` hook checks every file changed since the last commit. If an `error` rule fails, Claude Code continues the turn so the agent can fix it. This happens at most once per turn.
+3. **On protected files and commands.** A `PreToolUse` hook denies agent edits to `.strictor/`, `.claude/settings.json`, `.claude/settings.local.json` and `.git/hooks/`, and denies shell commands that use `--no-verify`, `git commit -n` or `core.hooksPath`.
+4. **On commit.** The git hook runs `strictor check --staged`, which checks the staged version of each file rather than the working copy.
+5. **In CI.** `strictor check` in your pipeline. This is the only layer that runs outside the developer's machine.
 
-<p align="center"><img src="docs/assets/term-agent.svg" alt="Hook output telling the agent which rules it broke, on which lines, and how to fix them" width="100%"></p>
+This is the hook output the agent receives after editing `src/billing/invoices.ts` in the demo:
 
-The agent fixes the code itself, usually before you ever see it. If it doesn't, the Stop hook sends it back before it finishes, the git hook blocks the commit, and CI fails the PR.
+<p align="center"><img src="docs/assets/term-agent.svg" alt="Hook output listing the rules broken in the edited file, with line numbers and fixes" width="100%"></p>
 
 ```mermaid
 sequenceDiagram
-    participant A as Coding agent
-    participant S as Strictor
-    participant G as git / CI
-    A->>A: Edit src/billing/invoices.ts
-    A->>S: PostToolUse hook (one file, ~ms)
-    S-->>A: "line 13 breaks billing-tenant-filter: add a tenant_id filter"
-    A->>A: Fixes the query
-    A->>S: Stop hook (all changed files)
-    S-->>A: ✓ clean
+    participant A as Claude Code
+    participant S as strictor
+    participant G as git
+    A->>A: edits src/billing/invoices.ts
+    A->>S: PostToolUse hook
+    S-->>A: line 13 breaks billing-tenant-filter
+    A->>A: adds the tenant_id filter
+    A->>S: Stop hook
+    S-->>A: no violations
     A->>G: git commit
-    G->>S: pre-commit: strictor check --staged
-    S-->>G: ✓ clean, commit allowed
+    G->>S: strictor check --staged
+    S-->>G: exit 0, commit proceeds
 ```
 
----
+## Writing rules
 
-## ✍️ Writing rules
-
-### Option A: plain English (uses a model once)
-
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...
-strictor add "Never query the database in billing code without a tenant_id filter" --scope "src/billing/**"
-```
-
-```mermaid
-flowchart LR
-    A["Your rule,<br/>in plain English"] --> B["Model drafts a regex<br/>+ examples to flag / allow"]
-    B --> C{"Strictor runs the check<br/>on the examples"}
-    C -- "an example fails" --> B
-    C -- "all pass" --> D["You review<br/>and approve"]
-    D --> E[".strictor/rules/<br/>billing-tenant-filter.toml"]
-```
-
-The model writes the check; Strictor tests it against its own examples and sends it back to repair anything that fails (up to 3 tries). You see the rule and every example result before anything is saved. After that, the check is a plain regex: **no model calls at check time**, the same result every time, in milliseconds.
-
-> Sent to the model: your rule text, the names of up to 30 files in scope, and the first 40 lines of up to 2 of them, so the check fits your code. Use `--no-context` to send only the rule. Set `STRICTOR_MODEL` to choose the model.
-
-### Option B: write the check yourself (no model, no key)
+### With your own regex
 
 ```bash
 strictor add "Route handlers must not import the db directly" \
@@ -121,79 +102,100 @@ strictor add "Route handlers must not import the db directly" \
   --pass 'import { invoiceService } from "../services/invoiceService";'
 ```
 
-### Anatomy of a rule
+### From an English description
 
-Every rule is one small TOML file you can read, review in a PR and edit by hand:
+```bash
+export ANTHROPIC_API_KEY=...
+strictor add "Never query the database in billing code without a tenant_id filter" --scope "src/billing/**"
+```
+
+```mermaid
+flowchart LR
+    A["Rule text"] --> B["Model drafts regex<br/>and examples"]
+    B --> C{"Examples pass?"}
+    C -- no --> B
+    C -- yes --> D["You review"]
+    D --> E[".strictor/rules/*.toml"]
+```
+
+The model returns a regex plus examples of code that should and shouldn't match. Strictor runs the regex on those examples. If any example gives the wrong result, the failures go back to the model, up to three attempts in total. The rule and the example results are printed before you're asked to save it. If examples still fail after three attempts, you get a warning.
+
+Along with the rule text, Strictor sends the model the names of up to 30 files in scope and the first 40 lines of up to 2 of them. Pass `--no-context` to send only the rule text. `STRICTOR_MODEL` sets the model (default `claude-sonnet-5-5`).
+
+This path has been tested against a stubbed model, not the live API. Check the generated regex before relying on it.
+
+### Rule file format
 
 ```toml
 # .strictor/rules/billing-tenant-filter.toml
 id = 'billing-tenant-filter'
 rule = 'Never query the database in billing code without a tenant_id filter.'
-scope = ['src/billing/**']            # which files it covers (globs, ** supported)
+scope = ['src/billing/**']
 exclude = ['**/*.test.ts']
 message = "Add a tenant_id filter so one customer can never read another customer's invoices."
-severity = 'error'                    # error blocks commits · warn only advises
-status = 'active'                     # active · needs_review · off
+severity = 'error'          # 'error' or 'warn'
+status = 'active'           # 'active', 'needs_review' or 'off'
 owner = '@billing-lead'
 
 [check]
 engine = 'regex'
-pattern = '\bdb\.query\('             # code that breaks the rule...
-unless = 'tenant_?[iI]d'              # ...unless this appears nearby
-window = 2                            # how many lines around the match count as "nearby"
+pattern = '\bdb\.query\('
+unless = 'tenant_?[iI]d'
+window = 2
 
-[examples]                            # `strictor test` proves the check against these
+[examples]
 fail = ['const rows = await db.query("SELECT * FROM invoices WHERE id = $1", [id]);']
 pass = ['await db.query("SELECT * FROM invoices WHERE tenant_id = $1 AND id = $2", [tenantId, id]);']
 ```
 
-| Check field | Meaning | Good for |
-|---|---|---|
-| `pattern` | Regex for code that **breaks** the rule (matched line by line) | "never call X", "never import Y here" |
-| `unless` + `window` | A match is fine if this regex appears within `window` lines | "never query **without** tenant_id" |
-| `require` | Regex that **must** appear somewhere in every file in scope | "every route file must use requireAuth" |
-| `engine = 'ast-grep'` + `language` | Use an [ast-grep](https://ast-grep.github.io) pattern instead of a regex (needs `ast-grep` installed) | structure-aware matching |
+| Field | Meaning |
+|---|---|
+| `scope`, `exclude` | Globs relative to the folder containing `.strictor/`. `**` matches any number of folders. `{a,b}` is supported. |
+| `pattern` | Python regex, matched one line at a time. Each match is a violation. |
+| `unless`, `window` | A `pattern` match is skipped if `unless` matches within `window` lines above or below it. |
+| `require` | Regex that must match somewhere in each file in scope. A file with no match is a violation on line 1. |
+| `engine = 'ast-grep'`, `language` | Treat `pattern` as an [ast-grep](https://ast-grep.github.io) pattern. Requires the `ast-grep` binary on `PATH`. |
+| `examples.fail`, `examples.pass` | Snippets the check must flag and must not flag. `strictor test` runs them. |
 
-### When a rule is wrong for one line
+A rule needs at least one of `pattern` or `require`.
 
-Add an ignore comment **with a reason**, on the line or the line above. It shows up in code review:
+### Ignoring a line
+
+Put `strictor-ignore: <rule-id>` on the line or the line above. Without a rule id, it ignores every rule on that line. For `require` rules, put it on the first line of the file.
 
 ```ts
 // strictor-ignore: routes-require-auth  (public health check for the load balancer)
 ```
 
-### Keeping rules honest
+### Maintaining rules
 
 ```bash
-strictor test          # every rule flags its fail examples and allows its pass examples
-strictor list          # what each rule covers, and how many files it matches
-strictor stale --mark  # rules whose files were moved or deleted → status = needs_review
+strictor test          # run every rule's examples
+strictor list          # rules, severity, status and number of files in scope
+strictor stale --mark  # set status = 'needs_review' on rules whose scope matches no files
 ```
 
----
+## Scanning agent configuration
 
-## 🛡️ Security pack
+`strictor scan-agents` lists the agent configuration files in the repo (Claude Code settings, hooks, skills, commands and agents; MCP configs; `CLAUDE.md`, `AGENTS.md`, Cursor and Copilot instruction files) and reports lines matching known risky patterns.
 
-Agent settings, hooks, skills and MCP configs are code that runs, or instructions that steer code that runs, whenever a teammate opens the repo with an agent. Attackers have started planting them in repositories. `strictor scan-agents` lists every agent config file in the repo and flags the risky ones:
+<p align="center"><img src="docs/assets/term-scan.svg" alt="strictor scan-agents output flagging a remote script, a skill that reads credentials, and an unpinned MCP server" width="100%"></p>
 
-<p align="center"><img src="docs/assets/term-scan.svg" alt="strictor scan-agents output flagging a remote script, a poisoned skill and an unpinned MCP server" width="100%"></p>
+| Finding | Severity | Where it looks |
+|---|---|---|
+| Piping a download into a shell, decoding base64, `/dev/tcp`, `nc -e` | high | hook commands, scripts, MCP commands |
+| References to credential files such as `~/.ssh`, `~/.aws`, `id_rsa`, `.git-credentials` | high | hook commands, scripts, instruction files |
+| "ignore previous instructions", "do not tell the user" | high | skills, agents, commands, instruction files |
+| Zero-width and bidirectional Unicode characters | high | skills, agents, commands, instruction files |
+| `permissions.defaultMode = "bypassPermissions"` | high | `.claude/settings*.json` |
+| `npx`, `uvx`, `bunx` MCP servers with no pinned version | medium | `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` |
+| Allowing all `Bash` commands, auto-approving project MCP servers | medium | `.claude/settings*.json` |
+| Network requests, `chmod +x`, package installs | medium | hook commands, scripts |
+| Remote (URL) MCP servers | low | MCP configs |
 
-| It flags | In |
-|---|---|
-| Downloading and running remote scripts (`curl … \| sh`), base64-decoded payloads, raw network shells | hooks, MCP commands, skill scripts |
-| Reading credential files (`~/.ssh`, `~/.aws`, `.git-credentials`, …) | hooks, scripts, skills, `CLAUDE.md` / `AGENTS.md` |
-| Instructions to hide actions from the user, or to ignore previous instructions | skills, agents, commands, rule files |
-| Invisible or direction-changing Unicode that can hide text | skills, agents, rule files |
-| Unpinned `npx` / `uvx` MCP servers that run the latest version on every start | `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` |
-| Permission settings that turn off prompts or allow every shell command | `.claude/settings*.json` |
+The command exits with status 1 if there is a finding at or above `--fail-on` (default `high`). These are regex checks for known patterns. They won't catch an obfuscated or novel payload.
 
-Exits `1` on `high` findings by default (`--fail-on medium|low|never` to change). It's a fast pattern check that catches the common, known tricks. It isn't a malware scanner, so keep your usual supply-chain tools too.
-
----
-
-## ✅ CI
-
-Run the same checks on every PR, where nothing on a laptop can bypass them. Violations show up as inline annotations on the diff.
+## CI
 
 ```yaml
 # .github/workflows/strictor.yml
@@ -207,69 +209,51 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install git+https://github.com/kuma0177/strictor.git
-      - run: strictor test                       # rules still prove themselves
-      - run: strictor check --format github      # your rules, with inline annotations
-      - run: strictor scan-agents --format github  # agent config security
+      - run: strictor test
+      - run: strictor check --format github
+      - run: strictor scan-agents --format github
 ```
 
----
+`--format github` prints workflow commands, so violations appear as annotations on the pull request diff.
 
-## 📖 Commands
+## Command reference
 
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `strictor init` | Create `.strictor/rules/` with a starter rule |
-| `strictor add "<rule>" [--scope GLOB]` | Add a rule in plain English (needs `ANTHROPIC_API_KEY`), or pass `--pattern` / `--require` to write the check yourself |
-| `strictor check [PATHS]` | Check the repo or specific paths. `--staged` (pre-commit), `--changed`, `--rule ID`, `--format text\|json\|github` |
-| `strictor test` | Prove every rule against its own examples |
-| `strictor list` | Rules, severity, status and how many files each covers |
-| `strictor stale [--mark]` | Find rules whose scope no longer matches any file |
-| `strictor install` | Add Claude Code hooks and the git pre-commit gate. `--no-claude`, `--no-git`, `--remove` |
-| `strictor scan-agents` | Security pack for agent settings, hooks, skills and MCP configs. `--fail-on`, `--format` |
+| `strictor init [--empty]` | Create `.strictor/rules/`, with the starter rule unless `--empty` |
+| `strictor add RULE [options]` | Add a rule. Without `--pattern` or `--require`, the model drafts the check. `--dry-run` prints it without saving; `--yes` saves without asking. |
+| `strictor check [PATHS]` | Check the repo, or the given files and folders. `--staged`, `--changed`, `--rule ID`, `--format text\|json\|github` |
+| `strictor test` | Run every rule's examples |
+| `strictor list` | List rules and the number of files each covers |
+| `strictor stale [--mark]` | Report rules whose scope matches no files |
+| `strictor install` | Add the Claude Code hooks and git pre-commit hook. `--no-claude`, `--no-git`, `--remove`, `--command` |
+| `strictor scan-agents` | Report risky agent configuration. `--fail-on high\|medium\|low\|never`, `--format text\|json\|github` |
 
-What `strictor install` adds to `.claude/settings.json` (your existing hooks are kept):
+Hooks added by `strictor install`:
 
-| Hook | Runs | Effect |
+| Event | Matcher | Command |
 |---|---|---|
-| `PostToolUse` on `Edit\|Write\|MultiEdit` | `strictor hook post-edit` | Checks the edited file and tells the agent what to fix |
-| `Stop` | `strictor hook stop` | Re-checks all changed files once before the agent finishes |
-| `PreToolUse` on `Edit\|Write\|…` | `strictor hook pre-tool` | Denies edits to `.strictor/`, `.claude/settings*.json`, `.git/hooks/` |
-| `PreToolUse` on `Bash` | `strictor hook pre-tool` | Denies `--no-verify`, `commit -n`, `core.hooksPath`, and shell writes to those files |
+| `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit` | `strictor hook pre-tool` |
+| `PreToolUse` | `Bash` | `strictor hook pre-tool` |
+| `PostToolUse` | `Edit\|Write\|MultiEdit` | `strictor hook post-edit` |
+| `Stop` | | `strictor hook stop` |
 
----
+## Limitations
 
-## ❓ FAQ
+- Checks are regexes over single lines, or ast-grep patterns if you have ast-grep installed. They don't follow data flow or types.
+- The hooks have been tested with simulated Claude Code events, not yet in a live session. Other agents (Codex, Cursor) are only covered by the git hook and CI.
+- The `PreToolUse` checks stop common ways of editing the rules or skipping hooks. An agent with shell access can still get around them, so run `strictor check` in CI.
+- `strictor-ignore` comments are not reported anywhere yet. Review them in pull requests.
 
-**Why not just put the rule in `CLAUDE.md` or `.claude/rules/`?**
-Keep doing that; it helps the agent get it right the first time. But those files are context, and context gets forgotten in long sessions. Strictor is the check that runs anyway, and it also covers humans, other agents and CI.
-
-**Does it slow the agent down?**
-Checks are compiled regexes over one file (after an edit) or the changed files (before finishing). The demo checks 8 files against 5 rules in under 10 ms. No model is called at check time.
-
-**Which agents does it work with?**
-The hooks are built for Claude Code. The git gate and CI work with any agent, or with no agent at all. Adapters for Codex and Cursor are on the roadmap.
-
-**Can the agent turn it off?**
-The hooks deny edits to the rules, hook settings and git hooks, and block `--no-verify`. A determined agent with a shell can still find other ways, which is why the CI check is the real backstop: it runs where the agent can't reach.
-
-**Isn't regex too weak for real rules?**
-For many team rules ("never X here", "always Y in these files", "not without Z nearby") it's enough, and it's fast, predictable and easy to review. For structure-aware rules, use `engine = 'ast-grep'`. Every rule carries examples, so `strictor test` shows exactly what it does and doesn't catch.
-
----
-
-## 🗺️ Status and roadmap
-
-**v0.1 (pre-alpha).** Working: rules, `check`, `test`, `stale`, the plain-English compiler, Claude Code hooks, the git gate, CI output and the security pack.
-
-Next: capture a rule from a mid-session correction (`/strictor` command), `add --from-commit <sha>` to turn a security fix into a rule, shareable rule packs (Stripe, Prisma multi-tenancy, Next.js auth), Codex and Cursor adapters, and a public benchmark comparing native rules with Strictor. See [docs/MVP_PLAN.md](docs/MVP_PLAN.md) and [docs/STRATEGY.md](docs/STRATEGY.md).
-
-## 🛠️ Development
+## Development
 
 ```bash
 git clone https://github.com/kuma0177/strictor.git && cd strictor
 pip install -e . pytest
-pytest -q                              # 50 tests
-python scripts/render_terminal.py      # regenerate the README terminal screenshots
+pytest -q
+python scripts/render_terminal.py   # regenerate the terminal images in docs/assets/
 ```
+
+Plans and status: [docs/MVP_PLAN.md](docs/MVP_PLAN.md), [docs/STRATEGY.md](docs/STRATEGY.md).
 
 MIT licensed.

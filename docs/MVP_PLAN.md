@@ -1,43 +1,55 @@
-# Strictor v0.1 — MVP plan (3 weeks, solo)
+# MVP plan
 
-## Positioning for v0.1
+Goal for v0.1: a developer can write a rule, see it tested against examples, and have it checked after Claude Code edits, at commit time and in CI.
 
-`strictor add "never query without tenant_id" --scope src/billing/**` gives you a tested ast-grep rule that blocks your agent at commit time.
+## Status
 
-## Build plan
-
-| Week | Ship | Done when |
-|---|---|---|
-| 1 | `.strictor/rules/*.toml` in repo (one file per rule) ✅ shipped. `strictor add` generates an ast-grep rule plus pass/fail fixtures; human approves. `strictor check` runs on the staged diff. | 10 realistic invariants compile and pass their own fixtures |
-| 2 ✅ | One-command Claude Code install: advisory `PostToolUse` checks on edited files; hard gate at Stop / pre-commit; `PreToolUse` deny rules protecting `.strictor/**`, `.claude/settings*` and `--no-verify`. | The agent fixes its own violations without a human stepping in |
-| 3 | `/invariant` command to capture a rule from a mid-session correction. Basic `strictor stale` (dead globs / symbols). Public benchmark: 20 agent tasks, native rules only vs. with Strictor. | A publishable chart: native rules miss X%, Strictor catches them |
-| 4–5 (v0.2) | Security pack: agent-config inventory, risky-config diff check in CI, `strictor add --from-commit <sha>`, evidence log. | Real catches on design-partner repos |
-
-## Explicitly cut from v0.1
-
-- SQLite store (TOML in git is enough)
-- MCP server (hooks push context; MCP is optional later)
-- Tier 2 LLM semantic verifier (advisory only, later)
-- Cursor / Codex / Copilot adapters
-- PR-comment rule mining
-- Episodic "what failed" ledger
-- Anything cloud-hosted
-
-## Technical guardrails
-
-| Risk | Design response |
+| Item | Status |
 |---|---|
-| Latency on every `Edit`/`Write` | Tier 1 deterministic checks only, on the touched file, target <150 ms; long-lived process, no cold start per call |
-| Half-finished edits look like violations | Advisory after edits; block only at commit / end of turn |
-| `PreToolUse` blocking can be unreliable for some tools | Never rely on edit hooks alone; git hook + CI are the real gate |
-| Agent bypasses the gate | Deny `--no-verify`, deny edits to Strictor and agent-config files, re-run in CI |
-| False-positive fatigue | Every rule ships with fixtures; rules overridden repeatedly get auto-flagged |
-| Who writes AST queries | Nobody by hand: the compiler generates them, humans approve examples |
+| Rule files in `.strictor/rules/*.toml`, one per rule | Done |
+| Regex checks: `pattern`, `unless` + `window`, `require` | Done |
+| Optional ast-grep engine | Done, untested (ast-grep not installed in the dev environment) |
+| `strictor test` runs each rule's examples | Done |
+| `strictor add` with a model drafting the check, retried until its examples pass | Done, tested with a stubbed model only |
+| `strictor check` on the repo, paths, staged files or changed files; text, JSON and GitHub output | Done |
+| Claude Code hooks: post-edit, stop, pre-tool | Done, tested with simulated events only |
+| git pre-commit hook | Done |
+| `strictor stale` | Done (scope matches no files); symbol-level staleness not started |
+| `strictor scan-agents` | Done |
+| Capture a rule from a correction during a session | Not started |
+| `strictor add --from-commit <sha>` | Not started |
+| Rule packs for common stacks | Not started |
+| Codex and Cursor hook adapters | Not started |
+| Benchmark | Not started |
 
-## Benchmark design
+## Next
 
-- 3 demo repos (TypeScript/Prisma multi-tenant API, Python/Django, Next.js app)
-- 10 real rules collected from tech-lead interviews
-- 20 agent tasks designed to tempt violations late in a session
-- Arms: (A) rules in `CLAUDE.md` / `.claude/rules/` only, (B) Strictor
-- Metrics: violations reaching commit, false blocks, added wall-clock time
+1. Run the hooks in a real Claude Code session and fix whatever differs from the simulated events.
+2. Run `strictor add` against the live API on 10 real rules and record how many need manual edits.
+3. Benchmark (below).
+4. `--from-commit` and session capture.
+
+## Benchmark
+
+- Three demo repos: TypeScript/Prisma multi-tenant API, Python/Django, Next.js.
+- Ten rules collected from interviews with tech leads.
+- Twenty agent tasks, each set up so that breaking a rule is the easy way to make a test pass.
+- Two runs: rules in `CLAUDE.md` and `.claude/rules/` only, and the same rules with Strictor installed.
+- Measure: violations that reach a commit, false positives, and added time per task.
+
+## Not in v0.1
+
+- Semantic checks that call a model at check time
+- An MCP server
+- Mining rules from pull request comments
+- Hosted or team features
+
+## Design notes
+
+| Problem | Decision |
+|---|---|
+| Hooks on every edit must be fast | Only regex checks on the one edited file; no model calls |
+| Code is often invalid between two edits | Post-edit output is feedback only; blocking happens at Stop, commit and CI |
+| `PreToolUse` deny can be bypassed with a shell | Also deny common bypass commands, and rely on CI as the check that can't be skipped locally |
+| Regexes written by a model can be wrong | Every rule carries examples; `add` retries until they pass, and `test` reruns them |
+| Nobody wants to write AST queries | Regex by default; ast-grep is optional |

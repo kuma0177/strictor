@@ -1,7 +1,7 @@
-"""Compile a plain-English rule into a deterministic check, then prove it against examples.
+"""Draft a rule's check from an English description using a model, then test it on its examples.
 
-The model is only used here, once, when a rule is written. The check it produces is a plain regex that runs
-offline, in milliseconds, with the same result every time. A human approves it before it is saved.
+This is the only module that calls a model, and only from `strictor add`. The saved rule is a regex that
+runs without network access.
 """
 
 from __future__ import annotations

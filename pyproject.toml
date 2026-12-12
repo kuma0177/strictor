@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "strictor"
 version = "0.1.0"
-description = "Let your coding agents move fast, without breaking your rules. Plain-English rules, compiled into checks, enforced on every edit and commit."
+description = "Check code against your team's rules in Claude Code hooks, a git pre-commit hook and CI."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

@@ -1,11 +1,9 @@
 """Claude Code hooks and the git pre-commit gate.
 
-Layers, from softest to hardest:
-  1. post-edit  (Claude Code PostToolUse): after each Edit/Write, check that one file and tell the agent what to fix.
-  2. pre-tool   (Claude Code PreToolUse): stop the agent editing Strictor's own files or skipping git hooks.
-  3. stop       (Claude Code Stop): before the agent finishes, re-check every changed file.
-  4. pre-commit (git): block commits with violations, whoever or whatever made them.
-  5. CI:        `strictor check` in your pipeline, which nothing local can bypass.
+  post-edit   Claude Code PostToolUse: check the edited file; exit 2 so the agent sees the violations.
+  pre-tool    Claude Code PreToolUse: deny edits to rule and hook files, and commands that skip git hooks.
+  stop        Claude Code Stop: check files changed since the last commit, once per turn.
+  pre-commit  git: `strictor check --staged`.
 """
 
 from __future__ import annotations

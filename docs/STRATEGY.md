@@ -1,54 +1,54 @@
-# Strictor — strategy notes
+# Strategy notes
 
 ## Thesis
 
-Agent memory and scoped context are now native to coding tools. **Enforcement** is not: native rules are loaded as context the model may ignore. Strictor's wedge is a compiler from plain-English rules to tested deterministic checks, plus a gate the agent cannot skip.
+Claude Code already loads rules by path (`.claude/rules/` with `paths:`) and keeps notes between sessions (auto memory). Both are loaded as context, and the model can ignore them. Strictor runs the rules as checks instead. The parts that aren't available natively are turning an English rule into a tested check, and running that check in hooks, git and CI from one rule file.
 
-## Differentiation
+## Compared with what exists
 
-| Capability | Native today | Strictor | Defensible? |
+| Capability | Available natively | Strictor | How hard to copy |
 |---|---|---|---|
-| File-scoped context | `.claude/rules/` with `paths:` | — | No |
-| Cross-session memory | Claude Code auto memory | — | No |
-| Enforcement | Hooks exist; you write scripts yourself | Ready-made gate, local + CI | Medium |
-| English rule → tested check | — | Compiler with fixtures | **Highest** |
-| Staleness tracking | — | Dead glob / symbol detection | Medium |
-| Agent-config security | — | Security pack | Medium–high |
+| Rules loaded by file path | `.claude/rules/` with `paths:` | No | n/a |
+| Notes kept between sessions | Claude Code auto memory | No | n/a |
+| Running checks in hooks | Hooks exist; you write the scripts | Hook scripts included, plus git and CI | Medium |
+| English rule to tested check | No | `strictor add` | Hardest |
+| Flagging rules for deleted code | No | `strictor stale` | Medium |
+| Agent config scanning | No | `strictor scan-agents` | Medium |
 
-## Competitive landscape (Dec 2026)
+## Other products (Dec 2026)
 
-| Player | Overlap | Note |
+| Product | Overlap | Notes |
 |---|---|---|
-| Qodo | Rule mining from PRs, rules served to agents, PR review | Owns the team / PR-review layer. Do not compete there. |
-| Rulebound (OSS) | AST checks, pre-commit hook, MCP, gateway proxy | Closest direct overlap. Evaluate hands-on before building. |
-| ContextCov (research) | Instructions → executable guardrails | Validates the idea; not a product |
-| Snyk, Socket, Zenity, AIR Security | Agent supply-chain security | Strictor's security pack rides along; not a threat-intel play |
-| Anthropic | Hooks, rules, possible native enforcement | Biggest platform risk |
+| Qodo | Mines rules from PR history, serves rules to agents, reviews PRs | Covers team PR review. Stay out of that. |
+| Rulebound (open source) | AST checks, pre-commit hook, MCP server, gateway proxy | Closest match. Try it on a real repo before adding features. |
+| ContextCov (research paper) | Turns agent instructions into executable checks | Same idea; not a product |
+| Snyk, Socket, Zenity, AIR Security | Agent supply-chain security | `scan-agents` is a small add-on, not a competitor to these |
+| Anthropic | Owns hooks and rules; could add enforcement | Largest risk |
 
 ## Go-to-market
 
-| Phase | Action | Signal |
+| Phase | Action | What to measure |
 |---|---|---|
-| 0 | Interview 15 tech leads: "top 3 rules your agent breaks?" | Specific answers → benchmark corpus |
-| 1 | Build MVP + benchmark | Share of violations native rules miss |
-| 2 | 5 design partners, white-glove install | True catches vs. false blocks per week |
-| 3 | Launch: benchmark post, Show HN, Claude Code plugin, open-source rule packs | Weekly active repos (not stars) |
+| 0 | Ask 15 tech leads which three rules their agents break most | Whether answers are specific; they become the benchmark rules |
+| 1 | Build the MVP and run the benchmark | Share of violations that native rules let through |
+| 2 | Install for 5 design partners | Real violations caught vs. false positives per week |
+| 3 | Publish the benchmark, post to Show HN, list as a Claude Code plugin, publish rule packs | Weekly active repos |
 
-Growth loops: rules live in the repo (one install → whole team), and shareable rule packs (Stripe, Prisma multi-tenancy, Next.js auth, agent supply chain).
+Rules live in the repo, so one install covers everyone who clones it. Rule packs (Stripe, Prisma multi-tenancy, Next.js auth, agent config) are easy to share.
 
-## Scaling path
+## If it works
 
-1. **Team:** hosted CI check, shared packs, rule-health dashboard (per seat / per repo)
-2. **Every agent:** Codex, Cursor, Copilot adapters from one rule file
-3. **Compliance:** audit trail that every AI-written commit passed policy; SOC 2 / HIPAA / PCI mapping
-4. **Beyond code:** same compile-and-gate pattern for infra, data and ops agents
+1. Team: hosted CI check, shared rule packs, a dashboard of rule hits and overrides, priced per seat or repo.
+2. Other agents: Codex, Cursor and Copilot adapters reading the same rule files.
+3. Compliance: a record showing each AI-written commit passed the configured rules, mapped to SOC 2, HIPAA and PCI controls.
+4. Other agents' actions: the same rule-to-check approach for infrastructure, data and operations agents.
 
-## Kill criteria (~6 weeks after launch)
+## When to stop (about 6 weeks after launch)
 
-| Signal | Continue | Kill |
+| Signal | Continue | Stop |
 |---|---|---|
-| Violations native rules miss that Strictor catches | ≥30% | <10% |
-| Weekly active installs | 200+ and growing | Flat after launch spike |
-| False blocks per dev per day | <1 | Users disabling the hook |
-| Unprompted inbound for CI / audit | Several | None |
-| Anthropic ships native enforcement | — | Kill, or pivot to cross-agent |
+| Violations Strictor catches that native rules missed | 30% or more | Under 10% |
+| Weekly active installs | 200+ and growing | Flat after the launch week |
+| False positives per developer per day | Under 1 | Users turning the hooks off |
+| Teams asking for CI or audit features without being prompted | Several | None |
+| Anthropic adds native enforcement | | Stop, or focus on other agents |

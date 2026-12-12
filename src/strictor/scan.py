@@ -1,7 +1,7 @@
-"""Security pack: inventory the repo's agent configuration and flag risky entries.
+"""List the repo's agent configuration files and report lines that match known risky patterns.
 
-Agent settings, hooks, skills and MCP configs are code that runs (or steers code that runs) every time a
-teammate opens the repo with a coding agent. Attackers have started planting them in repositories.
+Hooks and MCP server commands run on the developer's machine when an agent starts in the repo, and skills
+and instruction files are read by the agent as instructions. All of them can be changed in a pull request.
 """
 
 from __future__ import annotations
