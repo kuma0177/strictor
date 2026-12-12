@@ -1,0 +1,14 @@
+id = 'no-silenced-type-errors'
+rule = 'Do not silence TypeScript errors with @ts-ignore or @ts-nocheck.'
+scope = ['**/*.{ts,tsx,mts,cts}']
+message = 'Fix the type error. If the types really are wrong, use @ts-expect-error with a reason so it is visible in review.'
+severity = 'error'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '@ts-(ignore|nocheck)\b'
+
+[examples]
+fail = ['// @ts-ignore', '// @ts-nocheck', '  /* @ts-ignore */ return user.name;']
+pass = ['// @ts-expect-error: stripe types miss this field (stripe-node#1234)', 'const total: number = sum(items);']

@@ -1,0 +1,15 @@
+id = 'no-any'
+rule = 'Do not use the any type in TypeScript.'
+scope = ['**/*.{ts,tsx,mts,cts}']
+exclude = ['**/*.d.ts']
+message = 'Use the real type, or unknown and narrow it.'
+severity = 'warn'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '\bas\s+any\b|:\s*any\b(?!\w)|<any>|any\[\]'
+
+[examples]
+fail = ['const data = res as any;', 'function handle(event: any) {', 'const rows: any[] = [];']
+pass = ['const data = res as Invoice;', 'function handle(event: unknown) {', '// any customer can view this page']

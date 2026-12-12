@@ -1,0 +1,9 @@
+id = 'lock-ci-workflows'
+rule = 'Agents must not change CI workflows.'
+scope = ['.github/workflows/**', '.gitlab-ci.yml', '.circleci/**']
+message = 'CI workflows control what gets tested and deployed. Ask the human to make this change.'
+severity = 'warn'   # warn: stops agents, but people can still commit workflow changes
+status = 'active'
+
+[check]
+engine = 'lock'

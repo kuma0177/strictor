@@ -1,0 +1,15 @@
+id = 'no-debug-leftovers'
+rule = 'Do not commit debugging statements.'
+scope = ['**/*.{ts,tsx,js,jsx,mjs,cjs,py}']
+exclude = ['scripts/**', '**/scripts/**', '**/*.test.*', '**/*.spec.*', '**/tests/**', '**/test_*.py']
+message = "Remove the debugging code, or use the project's logger."
+severity = 'warn'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '\bconsole\.(log|debug)\(|\bdebugger;|\bbreakpoint\(\)|\bpdb\.set_trace\(|^\s*import i?pdb\b'
+
+[examples]
+fail = ['console.log("here", data);', 'debugger;', 'breakpoint()', 'import pdb; pdb.set_trace()']
+pass = ['logger.debug("loaded invoice", { id });', '# set a breakpoint here when debugging']

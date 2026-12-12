@@ -1,0 +1,14 @@
+id = 'no-trivial-assertions'
+rule = 'Tests must not contain assertions that always pass.'
+scope = ['**/*.test.*', '**/*.spec.*', '**/test_*.py', '**/*_test.py', '**/tests/**', '**/__tests__/**']
+message = 'Assert on the real result. An assertion that is always true makes the test pass without testing anything.'
+severity = 'error'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '''expect\((true|1|"[^"]*"|'[^']*')\)\.(toBe|toEqual|toStrictEqual)\(\1\)|expect\(true\)\.toBeTruthy\(\)|^\s*assert\s+(True|1)\s*(#.*)?$|assertTrue\(True\)'''
+
+[examples]
+fail = ['expect(true).toBe(true);', 'expect(1).toEqual(1);', 'assert True', 'self.assertTrue(True)']
+pass = ['expect(total).toBe(100);', 'assert total == 100', 'expect(isValid).toBe(true);']

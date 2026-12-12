@@ -1,0 +1,14 @@
+id = 'no-swallowed-errors'
+rule = 'Do not catch an error and ignore it.'
+scope = ['**/*.{ts,tsx,js,jsx,mjs,cjs,py}']
+message = 'Handle the error, log it, or let it propagate. An empty catch hides the failure the test was reporting.'
+severity = 'error'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = 'catch\s*(\([^)]*\))?\s*\{\s*\}|except(\s+[\w.,() ]+)?(\s+as\s+\w+)?\s*:\s*pass\b|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|null|undefined)\s*\)'
+
+[examples]
+fail = ['} catch (e) {}', 'try { await save(); } catch {}', 'except Exception: pass', 'fetchUser().catch(() => {});']
+pass = ['} catch (e) { logger.error(e); throw e; }', 'except ValueError as e: raise BadInput(str(e))', '.catch((e) => logger.warn(e))']

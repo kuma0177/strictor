@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "examples" / "saas-api"
+SESSION = ROOT / "examples" / "agent-session"
 ASSETS = ROOT / "docs" / "assets"
 
 BG, FG, DIM, BAR = "#0d1117", "#e6edf3", "#8b949e", "#161b22"
@@ -74,10 +75,10 @@ def render(prompt: str, output: str, title: str) -> str:
 """
 
 
-def run(args: list[str], stdin: str | None = None, stderr: bool = False) -> str:
+def run(args: list[str], stdin: str | None = None, stderr: bool = False, cwd: Path = DEMO) -> str:
     env = {**os.environ, "FORCE_COLOR": "1"}
     env.pop("NO_COLOR", None)
-    res = subprocess.run(["strictor", *args], cwd=DEMO, input=stdin, capture_output=True, text=True, env=env)
+    res = subprocess.run(["strictor", *args], cwd=cwd, input=stdin, capture_output=True, text=True, env=env)
     return res.stderr if stderr else res.stdout
 
 
@@ -92,6 +93,15 @@ def main() -> None:
     agent = run(["hook", "post-edit"], stdin=event, stderr=True)
     shots["term-agent.svg"] = ("# Claude edits src/billing/invoices.ts, then sees:", agent,
                                "What the agent reads after its edit")
+    shots["term-shortcuts.svg"] = ("strictor check", run(["check"], cwd=SESSION),
+                                   "strictor check: code from an agent session")
+    mig = SESSION / "db/migrations/0003_create_invoices.sql"
+    deny = run(["hook", "pre-tool"], cwd=SESSION, stdin=json.dumps(
+        {"cwd": str(SESSION), "tool_name": "Edit", "tool_input": {"file_path": str(mig)}}))
+    reason = json.loads(deny)["hookSpecificOutput"]["permissionDecisionReason"]
+    shots["term-lock.svg"] = ("# Claude tries to edit db/migrations/0003_create_invoices.sql",
+                              "\x1b[31mEdit denied by PreToolUse hook\x1b[0m\n" + reason.replace(". ", ".\n", 1),
+                              "What the agent sees when it edits a locked file")
     for name, (prompt, output, title) in shots.items():
         (ASSETS / name).write_text(render(prompt, output, title), encoding="utf-8")
         print("wrote", ASSETS / name)

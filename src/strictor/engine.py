@@ -122,7 +122,7 @@ def check_files(rules: list[Rule], root: Path, files: list[str], reader=None) ->
     violations: list[Violation] = []
     cache: dict[str, str | None] = {}
     for rule in rules:
-        if rule.status == "off":
+        if rule.status == "off" or rule.is_lock:
             continue
         for rel in files:
             if not in_scope(rel, rule.scope, rule.exclude):
@@ -148,7 +148,30 @@ class ExampleResult:
     ok: bool
 
 
+def check_locked(rules: list[Rule], modified: list[tuple[str, str]]) -> list[Violation]:
+    """Violations for files covered by lock rules that were modified, deleted or renamed."""
+    what = {"M": "modified a locked file", "D": "deleted a locked file", "R": "renamed a locked file"}
+    found = []
+    for rule in rules:
+        if rule.status == "off" or not rule.is_lock:
+            continue
+        for status, rel in modified:
+            if in_scope(rel, rule.scope, rule.exclude):
+                found.append(Violation(rule, rel, 1, 1, what.get(status, "changed a locked file")))
+    found.sort(key=lambda v: (v.path, v.rule.id))
+    return found
+
+
+def locked_by(rules: list[Rule], rel: str) -> Rule | None:
+    for rule in rules:
+        if rule.is_lock and rule.status != "off" and in_scope(rel, rule.scope, rule.exclude):
+            return rule
+    return None
+
+
 def run_examples(rule: Rule) -> list[ExampleResult]:
+    if rule.is_lock:
+        return []
     results = []
     for ex in rule.fail_examples:
         results.append(ExampleResult(rule, "fail", ex, bool(check_text(rule, ex))))

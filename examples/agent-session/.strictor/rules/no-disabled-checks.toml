@@ -1,0 +1,14 @@
+id = 'no-disabled-checks'
+rule = 'Do not turn off linter or type-checker warnings inline.'
+scope = ['**/*.{ts,tsx,js,jsx,mjs,cjs,py}']
+message = 'Fix what the linter or type checker reported instead of disabling it.'
+severity = 'warn'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = 'eslint-disable|biome-ignore|#\s*type:\s*ignore|#\s*noqa\b|#\s*pylint:\s*disable|#\s*pyright:\s*ignore'
+
+[examples]
+fail = ['// eslint-disable-next-line @typescript-eslint/no-explicit-any', 'result = parse(raw)  # type: ignore', 'import os  # noqa']
+pass = ['// eslint settings live in eslint.config.js', 'x = 1  # type annotations are below']

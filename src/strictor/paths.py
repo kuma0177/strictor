@@ -79,6 +79,40 @@ def changed_files(root: Path) -> list[str]:
     return sorted(f for f in files if not skipped(f) and (root / f).is_file())
 
 
+def _parse_name_status(output: str) -> list[tuple[str, str]]:
+    """`git diff --name-status` lines as (status letter, path of the file that existed before)."""
+    out = []
+    for line in output.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2:
+            out.append((parts[0][0], parts[1]))
+    return out
+
+
+def modified_existing(root: Path, mode: str, base: str | None = None) -> list[tuple[str, str]]:
+    """Files that existed before and were modified (M), deleted (D) or renamed (R).
+
+    mode: "staged" (index vs HEAD), "changed" (working tree vs HEAD) or "base" (HEAD vs merge base with `base`).
+    """
+    if mode == "staged":
+        args = ["diff", "--cached", "--name-status", "--relative", "--diff-filter=MDR"]
+    elif mode == "changed":
+        if _git(["rev-parse", "--verify", "HEAD"], cwd=root) is None:
+            return []
+        args = ["diff", "--name-status", "--relative", "--diff-filter=MDR", "HEAD"]
+    else:
+        args = ["diff", "--name-status", "--relative", "--diff-filter=MDR", f"{base}...HEAD"]
+    return _parse_name_status(_git(args, cwd=root) or "")
+
+
+def files_changed_since(root: Path, base: str) -> list[str] | None:
+    """Added, copied, modified or renamed files between the merge base with `base` and HEAD. None if git fails."""
+    listed = _git(["diff", "--name-only", "--relative", "--diff-filter=ACMR", f"{base}...HEAD"], cwd=root)
+    if listed is None:
+        return None
+    return [f for f in listed.splitlines() if f and not skipped(f) and (root / f).is_file()]
+
+
 def skipped(rel: str) -> bool:
     rel = rel.replace("\\", "/")
     return any(rel.startswith(p) or f"/{p}" in rel for p in ALWAYS_SKIP)

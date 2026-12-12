@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="904" height="144" viewBox="0 0 904 144" role="img" aria-label="What the agent sees when it edits a locked file">
+<title>What the agent sees when it edits a locked file</title>
+<rect width="904" height="144" rx="10" fill="#0d1117"/>
+<rect width="904" height="32" rx="10" fill="#161b22"/><rect y="22" width="904" height="10" fill="#161b22"/>
+<circle cx="20" cy="16" r="6" fill="#ff5f57"/><circle cx="40" cy="16" r="6" fill="#febc2e"/><circle cx="60" cy="16" r="6" fill="#28c840"/>
+<text x="452.0" y="20" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12">What the agent sees when it edits a locked file</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">
+<text x="24" y="60" xml:space="preserve"><tspan fill="#3fb950">❯</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#e6edf3" font-weight="700"># Claude tries to edit db/migrations/0003_create_invoices.sql</tspan></text>
+<text x="24" y="80" xml:space="preserve"><tspan fill="#ff7b72">Edit denied by PreToolUse hook</tspan></text>
+<text x="24" y="100" xml:space="preserve"><tspan fill="#e6edf3">db/migrations/0003_create_invoices.sql is locked by rule &#x27;lock-migrations&#x27;.</tspan></text>
+<text x="24" y="120" xml:space="preserve"><tspan fill="#e6edf3">This migration may already have run in production. Write a new migration instead of changing this one.</tspan></text>
+</g>
+</svg>

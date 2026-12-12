@@ -16,9 +16,12 @@ Goal for v0.1: a developer can write a rule, see it tested against examples, and
 | git pre-commit hook | Done |
 | `strictor stale` | Done (scope matches no files); symbol-level staleness not started |
 | `strictor scan-agents` | Done |
+| Rule packs: `agent-shortcuts`, `secrets`, `boundaries` | Done |
+| Lock rules (files agents may not change) in hooks, commit, `--base` | Done |
+| `strictor check --base REF` for pull requests | Done |
 | Capture a rule from a correction during a session | Not started |
 | `strictor add --from-commit <sha>` | Not started |
-| Rule packs for common stacks | Not started |
+| Packs for specific stacks (Stripe, Prisma multi-tenancy, Next.js auth) | Not started |
 | Codex and Cursor hook adapters | Not started |
 | Benchmark | Not started |
 

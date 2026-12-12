@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from strictor import engine
-from strictor.paths import changed_files, find_root, skipped, to_rel
+from strictor.paths import changed_files, find_root, modified_existing, skipped, to_rel
 from strictor.rules import load_rules
 
 HOOK_COMMAND_PREFIX = "strictor hook"
@@ -111,6 +111,10 @@ def hook_pre_tool() -> int:
         if any(p.search(rel) for p in PROTECTED_GLOBS):
             return _deny(f"Strictor protects {rel}: agents may not change rules, hook settings or git hooks. "
                          "Ask the human to make this change.")
+        if rel and (root / rel).is_file():
+            lock = engine.locked_by(load_rules(root)[0], rel)
+            if lock:
+                return _deny(f"{rel} is locked by rule '{lock.id}'. {lock.message or lock.rule}")
     elif tool == "Bash":
         cmd = tin.get("command", "")
         for pat, why in BYPASS_PATTERNS:
@@ -121,6 +125,19 @@ def hook_pre_tool() -> int:
         if PROTECTED_IN_SHELL.search(cmd) and SHELL_WRITE.search(cmd):
             return _deny("Strictor blocked a shell command that changes its rules, hook settings or git hooks. "
                          "Ask the human to make this change.")
+        if SHELL_WRITE.search(cmd):
+            lock_rules = [r for r in load_rules(root)[0] if r.is_lock]
+            if lock_rules:
+                try:
+                    tokens = shlex.split(cmd)
+                except ValueError:
+                    tokens = cmd.split()
+                for tok in tokens:
+                    rel = to_rel(root, tok)
+                    if (root / rel).is_file():
+                        lock = engine.locked_by(lock_rules, rel)
+                        if lock:
+                            return _deny(f"{rel} is locked by rule '{lock.id}'. {lock.message or lock.rule}")
     return 0
 
 
@@ -154,13 +171,13 @@ def hook_stop() -> int:
     root = _root_for(event)
     rules, _ = load_rules(root)
     blocking = [r for r in rules if r.blocks]
-    if not blocking:
-        return 0
     try:
-        found = engine.check_files(blocking, root, changed_files(root))
+        found = engine.check_files(blocking, root, changed_files(root)) if blocking else []
     except engine.EngineUnavailable as exc:
         print(f"strictor: {exc}", file=sys.stderr)
-        return 0
+        found = []
+    # Lock rules stop agents whatever their severity.
+    found += engine.check_locked(rules, modified_existing(root, "changed"))
     if not found:
         return 0
     print(_format_for_agent(found, f"Before you finish: {len(found)} blocking rule violation(s) remain in changed files:"),

@@ -1,0 +1,9 @@
+id = 'lock-generated-code'
+rule = 'Do not hand-edit generated files.'
+scope = ['**/generated/**', '**/__generated__/**', '**/*.generated.*', '**/*.pb.go', '**/*_pb2.py']
+message = 'This file is generated. Change its source and rerun the generator.'
+severity = 'warn'   # warn: stops agents, but regenerated files can still be committed
+status = 'active'
+
+[check]
+engine = 'lock'

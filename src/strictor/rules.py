@@ -9,7 +9,7 @@ from pathlib import Path
 
 from strictor.paths import rules_dir
 
-ENGINES = ("regex", "ast-grep")
+ENGINES = ("regex", "ast-grep", "lock")
 SEVERITIES = ("error", "warn")
 STATUSES = ("active", "needs_review", "off")
 
@@ -39,6 +39,10 @@ class Rule:
     path: Path | None = None
 
     @property
+    def is_lock(self) -> bool:
+        return self.engine == "lock"
+
+    @property
     def blocks(self) -> bool:
         return self.severity == "error" and self.status == "active"
 
@@ -55,7 +59,7 @@ class Rule:
             raise RuleError(f"{self.id}: severity must be one of {', '.join(SEVERITIES)}")
         if self.status not in STATUSES:
             raise RuleError(f"{self.id}: status must be one of {', '.join(STATUSES)}")
-        if not self.pattern and not self.require:
+        if self.engine != "lock" and not self.pattern and not self.require:
             raise RuleError(f"{self.id}: [check] needs a 'pattern' (forbidden code) or 'require' (code that must exist)")
         if self.engine == "ast-grep" and not self.language:
             raise RuleError(f"{self.id}: ast-grep rules need [check] language, e.g. \"typescript\"")
@@ -144,7 +148,8 @@ def to_toml(rule: Rule) -> str:
         lines.append(f"exclude = {_list(rule.exclude)}")
     if rule.message:
         lines.append(f"message = {_s(rule.message)}")
-    lines.append(f"severity = {_s(rule.severity)}   # error blocks commits, warn only advises")
+    note = "error also blocks commits; warn only stops agents" if rule.is_lock else "error blocks commits, warn only advises"
+    lines.append(f"severity = {_s(rule.severity)}   # {note}")
     lines.append(f"status = {_s(rule.status)}")
     if rule.owner:
         lines.append(f"owner = {_s(rule.owner)}")
@@ -158,9 +163,10 @@ def to_toml(rule: Rule) -> str:
         lines.append(f"window = {rule.window}   # lines around a match searched for 'unless'")
     if rule.require:
         lines.append(f"require = {_s(rule.require)}")
-    lines += ["", "[examples]   # strictor test proves the check against these"]
-    lines.append(f"fail = {_list(rule.fail_examples)}")
-    lines.append(f"pass = {_list(rule.pass_examples)}")
+    if not rule.is_lock:
+        lines += ["", "[examples]   # strictor test checks these"]
+        lines.append(f"fail = {_list(rule.fail_examples)}")
+        lines.append(f"pass = {_list(rule.pass_examples)}")
     return "\n".join(lines) + "\n"
 
 

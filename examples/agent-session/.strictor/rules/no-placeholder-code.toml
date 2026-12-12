@@ -1,0 +1,24 @@
+id = 'no-placeholder-code'
+rule = 'Do not leave placeholders such as "... rest of the code" or "TODO: implement" in place of real code.'
+scope = ['**/*.{ts,tsx,js,jsx,mjs,cjs,py,go,rb,java,kt,rs,php,cs,swift}']
+message = 'Write the full code. A placeholder comment usually means existing code was deleted or a function was left empty.'
+severity = 'error'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '''(//|#|/\*|<!--)\s*\.{3}\s*(the\s+)?(rest|remaining|existing|other|previous|same)\b|(//|#)\s*(rest|remainder) of (the )?(code|implementation|file|function)|TODO:?\s*implement|throw new Error\(\s*["'`][Nn]ot implemented'''
+
+[examples]
+fail = [
+  '// ... rest of the code stays the same',
+  '# ... existing code ...',
+  '// rest of the implementation',
+  '// TODO: implement retry logic',
+  'throw new Error("Not implemented");',
+]
+pass = [
+  'const [first, ...rest] = items;',
+  '// Retries are handled by the queue worker',
+  'throw new Error("Invoice not found");',
+]

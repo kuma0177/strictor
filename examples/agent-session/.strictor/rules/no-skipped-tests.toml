@@ -1,0 +1,24 @@
+id = 'no-skipped-tests'
+rule = 'Do not skip, focus or disable tests to get a test run to pass.'
+scope = ['**/*.test.*', '**/*.spec.*', '**/test_*.py', '**/*_test.py', '**/*_test.go', '**/tests/**', '**/__tests__/**']
+message = 'Fix the code so the test passes. If the test itself is wrong, ask the human before skipping it.'
+severity = 'error'
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '\b(it|test|describe|context)\.(skip|only|todo)\(|\bx(it|test|describe)\(|\bf(it|describe)\(|@pytest\.mark\.(skip|xfail)\b|@unittest\.skip|\bt\.Skip\('
+
+[examples]
+fail = [
+  'it.skip("charges the card", async () => {',
+  'test.only("parses dates", () => {',
+  'xit("issues a refund", () => {',
+  '@pytest.mark.skip(reason="flaky")',
+  't.Skip("TODO")',
+]
+pass = [
+  'it("charges the card", async () => {',
+  '@pytest.mark.parametrize("amount", [1, 100])',
+  'const visible = rows.filter(r => !r.skip);',
+]

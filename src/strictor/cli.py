@@ -9,29 +9,12 @@ import time
 from pathlib import Path
 
 from strictor import __version__, engine, hooks, scan
-from strictor.paths import (STRICTOR_DIR, all_files, changed_files, find_root, in_scope, is_git_repo,
-                            rules_dir, staged_content, staged_files, to_rel)
+from strictor.packs import PACKS, pack_rules, pack_text
+from strictor.paths import (STRICTOR_DIR, all_files, changed_files, files_changed_since, find_root, in_scope,
+                            is_git_repo, modified_existing, rules_dir, staged_content, staged_files, to_rel)
 from strictor.rules import Rule, RuleError, from_dict, load_rules, save_rule, slugify, to_toml
 from strictor.ui import color, err, fail, ok, out, table, warn
 
-STARTER_RULE = {
-    "id": "no-hardcoded-secrets",
-    "rule": "Never commit API keys, private keys or access tokens in source code.",
-    "scope": ["**"],
-    "exclude": ["**/*.md", "**/*.lock"],
-    "message": "Move this secret to an environment variable or your secrets manager, and rotate it.",
-    "severity": "error",
-    "check": {
-        "engine": "regex",
-        "pattern": r"AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|sk_live_[0-9a-zA-Z]{24,}|ghp_[0-9A-Za-z]{36}|xox[baprs]-[0-9A-Za-z-]{10,}",
-    },
-    "examples": {
-        "fail": ['aws_key = "AKIAIOSFODNN7EXAMPLE"', "-----BEGIN RSA PRIVATE KEY-----",
-                 "-----BEGIN OPENSSH PRIVATE KEY-----"],
-        "pass": ['aws_key = os.environ["AWS_ACCESS_KEY_ID"]', "stripe.api_key = process.env.STRIPE_KEY",
-                 "# keys live in the secrets manager"],
-    },
-}
 
 
 # ---------- helpers ----------
@@ -83,22 +66,57 @@ def cmd_init(args) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     starter = folder / "no-hardcoded-secrets.toml"
     if not starter.exists() and not args.empty:
-        save_rule(root, from_dict(STARTER_RULE))
+        starter.write_text(pack_text("secrets", "no-hardcoded-secrets"), encoding="utf-8")
     out(f"{color('strictor', 'bold')} {'initialized' if created else 'already set up'} in {root}")
-    out()
-    out(f"  {STRICTOR_DIR}/rules/      one TOML file per rule (commit this folder)")
-    if starter.exists():
-        out(f"  {STRICTOR_DIR}/rules/no-hardcoded-secrets.toml   a starter rule to copy from")
+    out(f"  {STRICTOR_DIR}/rules/ holds one TOML file per rule. Commit it.")
     out()
     out("Next:")
+    out(f"  {color('strictor add --pack agent-shortcuts', 'cyan')}   ready-made rules (see `strictor packs`)")
     out(f"  {color('strictor add', 'cyan')} \"Never query the db without tenant_id\" --scope 'src/**'")
-    out(f"  {color('strictor install', 'cyan')}   wire it into Claude Code and git")
-    out(f"  {color('strictor check', 'cyan')}     run it now")
+    out(f"  {color('strictor check', 'cyan')}")
+    return 0
+
+
+def cmd_packs(args) -> int:
+    for name, desc in PACKS.items():
+        out(f"{color(name, 'bold', 'cyan')}  {desc}")
+        for r in pack_rules(name):
+            kind = "lock " if r.is_lock else r.severity.ljust(5)
+            out(f"    {color(kind, 'gray')}  {r.id.ljust(26)} {color(r.rule, 'gray')}")
+        out()
+    out(f"Add one with {color('strictor add --pack NAME', 'cyan')}. The rules are copied into .strictor/rules/; edit them freely.")
+    return 0
+
+
+def _add_pack(root: Path, name: str, force: bool) -> int:
+    if name not in PACKS:
+        fail(f"no pack named '{name}'. Available: {', '.join(PACKS)}")
+        return 2
+    folder = rules_dir(root)
+    folder.mkdir(parents=True, exist_ok=True)
+    files = all_files(root)
+    added = 0
+    for rule in pack_rules(name):
+        dest = folder / f"{rule.id}.toml"
+        if dest.exists() and not force:
+            out(f"  {color('skip', 'gray')}   {rule.id} (already in .strictor/rules/)")
+            continue
+        dest.write_text(pack_text(name, rule.id), encoding="utf-8")
+        n = sum(1 for f in files if in_scope(f, rule.scope, rule.exclude))
+        kind = "lock" if rule.is_lock else rule.severity
+        out(f"  {color('added', 'green')}  {rule.id.ljust(26)} {color(f'{kind}, {n} file(s) in scope', 'gray')}")
+        added += 1
+    ok(f"Added {added} rule(s) from '{name}'. Run `strictor check` to see what they find.")
     return 0
 
 
 def cmd_add(args) -> int:
     root = _root()
+    if args.pack:
+        return _add_pack(root, args.pack, args.force)
+    if not args.rule:
+        fail("give a rule in quotes, or --pack NAME (see `strictor packs`)")
+        return 2
     scope = args.scope or None
     if args.pattern or args.require:
         try:
@@ -178,11 +196,21 @@ def cmd_check(args) -> int:
         rules = [r for r in rules if r.id in args.rule]
     start = time.perf_counter()
     reader = None
+    modified: list[tuple[str, str]] = []
     if args.staged:
         files = staged_files(root)
-        reader = lambda rel: staged_content(root, rel) or ""  # noqa: E731
+        def reader(rel: str) -> str:
+            return staged_content(root, rel) or ""
+        modified = modified_existing(root, "staged")
     elif args.changed:
         files = changed_files(root)
+        modified = modified_existing(root, "changed")
+    elif args.base:
+        files = files_changed_since(root, args.base)
+        if files is None:
+            fail(f"git could not compare with '{args.base}'. In CI, fetch full history (actions/checkout: fetch-depth: 0).")
+            return 2
+        modified = modified_existing(root, "base", args.base)
     elif args.paths:
         files = []
         for p in args.paths:
@@ -200,6 +228,7 @@ def cmd_check(args) -> int:
     except engine.EngineUnavailable as exc:
         fail(str(exc))
         return 2
+    violations += engine.check_locked(rules, modified)
     elapsed = time.perf_counter() - start
     blocking = any(v.rule.blocks for v in violations)
 
@@ -217,8 +246,12 @@ def cmd_check(args) -> int:
             out(color("strictor: commit blocked by rule violations in staged changes", "bold"))
         _print_violations(violations, rules, len(files), elapsed)
         if args.staged and blocking:
-            out(color("Fix them and commit again. A rule is wrong? Edit it in .strictor/rules/ "
-                      "or add `strictor-ignore: <rule-id>` on the line, with a reason.", "gray"))
+            if any(v.rule.is_lock and v.rule.blocks for v in violations):
+                out(color("Locked files: undo with `git restore --staged --worktree <file>`. If the change is "
+                          "intended, ask the rule's owner; the rule is in .strictor/rules/.", "gray"))
+            if any(not v.rule.is_lock and v.rule.blocks for v in violations):
+                out(color("Fix them and commit again. A rule is wrong? Edit it in .strictor/rules/ "
+                          "or add `strictor-ignore: <rule-id>` on the line, with a reason.", "gray"))
     return 1 if blocking else 0
 
 
@@ -230,6 +263,10 @@ def cmd_test(args) -> int:
     failed = 0
     for rule in rules:
         out(f"{color(rule.id, 'bold')}  {color(rule.rule, 'gray')}")
+        if rule.is_lock:
+            out(f"  {color('lock rule: nothing to test', 'gray')}")
+            out()
+            continue
         try:
             if not _print_example_results(rule):
                 failed += 1
@@ -363,8 +400,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--empty", action="store_true", help="don't add the starter rule")
     s.set_defaults(func=cmd_init)
 
-    s = sub.add_parser("add", help="add a rule, in plain English or with your own regex")
-    s.add_argument("rule", help='the rule in plain English, e.g. "Never query the db without tenant_id"')
+    s = sub.add_parser("packs", help="list the ready-made rule packs")
+    s.set_defaults(func=cmd_packs)
+
+    s = sub.add_parser("add", help="add a rule pack, or a rule in plain English or with your own regex")
+    s.add_argument("rule", nargs="?", help='the rule in plain English, e.g. "Never query the db without tenant_id"')
+    s.add_argument("--pack", help="add every rule from a ready-made pack (see `strictor packs`)")
     s.add_argument("--scope", action="append", help="glob of files the rule covers (repeatable)")
     s.add_argument("--exclude", action="append", help="glob to leave out (repeatable)")
     s.add_argument("--pattern", help="regex for code that breaks the rule (skips the model)")
@@ -389,6 +430,7 @@ def build_parser() -> argparse.ArgumentParser:
     g = s.add_mutually_exclusive_group()
     g.add_argument("--staged", action="store_true", help="check staged changes (used by the pre-commit gate)")
     g.add_argument("--changed", action="store_true", help="check files changed since the last commit")
+    g.add_argument("--base", metavar="REF", help="check files changed since REF, e.g. origin/main (for pull requests)")
     s.add_argument("--rule", action="append", help="only this rule id (repeatable)")
     s.add_argument("--format", choices=["text", "json", "github"], default="text")
     s.set_defaults(func=cmd_check)
@@ -428,6 +470,10 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except KeyboardInterrupt:
         return 130
+    except BrokenPipeError:  # output piped into `head` and the like
+        import os
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
     except RuleError as exc:
         fail(str(exc))
         return 2

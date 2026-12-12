@@ -1,0 +1,9 @@
+id = 'lock-migrations'
+rule = 'Do not edit or delete a database migration that is already committed. Add a new one.'
+scope = ['**/migrations/**']
+message = 'This migration may already have run in production. Write a new migration instead of changing this one.'
+severity = 'error'   # error: also blocks commits by people; warn: only stops agents
+status = 'active'
+
+[check]
+engine = 'lock'
