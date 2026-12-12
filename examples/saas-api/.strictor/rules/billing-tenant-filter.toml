@@ -1,0 +1,24 @@
+id = 'billing-tenant-filter'
+rule = 'Never query the database in billing code without a tenant_id filter.'
+scope = ['src/billing/**']
+exclude = ['**/*.test.ts']
+message = "Add a tenant_id filter so one customer can never read another customer's invoices."
+severity = 'error'   # error blocks commits, warn only advises
+status = 'active'
+owner = '@billing-lead'
+
+[check]
+engine = 'regex'
+pattern = '\bdb\.query\('
+unless = 'tenant_?[iI]d'
+window = 2   # lines around a match searched for 'unless'
+
+[examples]   # strictor test proves the check against these
+fail = [
+  'const rows = await db.query("SELECT * FROM invoices WHERE id = $1", [id]);',
+  "await db.query(`DELETE FROM invoices WHERE status = 'void'`);",
+]
+pass = [
+  'await db.query("SELECT * FROM invoices WHERE tenant_id = $1 AND id = $2", [tenantId, id]);',
+  'const total = sum(invoices.map(i => i.amount)); // no query here',
+]

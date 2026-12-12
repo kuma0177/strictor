@@ -1,0 +1,14 @@
+id = 'routes-use-services'
+rule = 'Route handlers must go through services, never import the database directly.'
+scope = ['src/routes/**']
+message = 'Import a service from src/services/ instead of the db module.'
+severity = 'error'   # error blocks commits, warn only advises
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '''from\s+['"](\.\./)+db['"]|require\(['"](\.\./)+db['"]\)'''
+
+[examples]   # strictor test proves the check against these
+fail = ['import { db } from "../db";', 'const { db } = require("../../db");']
+pass = ['import { invoiceService } from "../services/invoiceService";', 'import { dbConfig } from "../config";']

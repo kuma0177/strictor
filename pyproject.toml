@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "strictor"
+version = "0.1.0"
+description = "Let your coding agents move fast, without breaking your rules. Plain-English rules, compiled into checks, enforced on every edit and commit."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Piyush Kumar" }]
+keywords = ["ai", "coding-agents", "claude-code", "guardrails", "pre-commit", "static-analysis", "security"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Environment :: Console",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/kuma0177/strictor"
+
+[project.scripts]
+strictor = "strictor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

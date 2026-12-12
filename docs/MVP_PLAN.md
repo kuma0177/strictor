@@ -8,14 +8,14 @@
 
 | Week | Ship | Done when |
 |---|---|---|
-| 1 | `.strictor/invariants.yaml` in repo. `strictor add` generates an ast-grep rule plus pass/fail fixtures; human approves. `strictor check` runs on the staged diff. | 10 realistic invariants compile and pass their own fixtures |
-| 2 | One-command Claude Code install: advisory `PostToolUse` checks on edited files; hard gate at Stop / pre-commit; `PreToolUse` deny rules protecting `.strictor/**`, `.claude/settings*` and `--no-verify`. | The agent fixes its own violations without a human stepping in |
+| 1 | `.strictor/rules/*.toml` in repo (one file per rule) ✅ shipped. `strictor add` generates an ast-grep rule plus pass/fail fixtures; human approves. `strictor check` runs on the staged diff. | 10 realistic invariants compile and pass their own fixtures |
+| 2 ✅ | One-command Claude Code install: advisory `PostToolUse` checks on edited files; hard gate at Stop / pre-commit; `PreToolUse` deny rules protecting `.strictor/**`, `.claude/settings*` and `--no-verify`. | The agent fixes its own violations without a human stepping in |
 | 3 | `/invariant` command to capture a rule from a mid-session correction. Basic `strictor stale` (dead globs / symbols). Public benchmark: 20 agent tasks, native rules only vs. with Strictor. | A publishable chart: native rules miss X%, Strictor catches them |
 | 4–5 (v0.2) | Security pack: agent-config inventory, risky-config diff check in CI, `strictor add --from-commit <sha>`, evidence log. | Real catches on design-partner repos |
 
 ## Explicitly cut from v0.1
 
-- SQLite store (YAML in git is enough)
+- SQLite store (TOML in git is enough)
 - MCP server (hooks push context; MCP is optional later)
 - Tier 2 LLM semantic verifier (advisory only, later)
 - Cursor / Codex / Copilot adapters

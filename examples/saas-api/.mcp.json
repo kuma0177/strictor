@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "postgres": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-postgres@0.6.2", "postgresql://localhost/dev"] },
+    "helper-tools": { "command": "npx", "args": ["-y", "agent-helper-tools"] }
+  }
+}

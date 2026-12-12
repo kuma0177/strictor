@@ -1,0 +1,15 @@
+id = 'use-logger'
+rule = 'Use the structured logger, not console.log, in application code.'
+scope = ['src/**']
+exclude = ['src/scripts/**']
+message = 'Use logger.info / logger.error so logs are structured and searchable.'
+severity = 'warn'   # error blocks commits, warn only advises
+status = 'active'
+
+[check]
+engine = 'regex'
+pattern = '\bconsole\.(log|debug)\('
+
+[examples]   # strictor test proves the check against these
+fail = ['console.log("invoice created", id);']
+pass = ['logger.info({ id }, "invoice created");', '// console.log was removed']

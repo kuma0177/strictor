@@ -1,0 +1,14 @@
+id = 'routes-require-auth'
+rule = 'Every route file must protect its handlers with requireAuth.'
+scope = ['src/routes/**']
+message = 'Wrap the router with requireAuth, or mark a public route with strictor-ignore and a reason.'
+severity = 'error'   # error blocks commits, warn only advises
+status = 'active'
+
+[check]
+engine = 'regex'
+require = '\brequireAuth\b'
+
+[examples]   # strictor test proves the check against these
+fail = ['router.get("/invoices", listInvoices);']
+pass = ['router.get("/invoices", requireAuth, listInvoices);']

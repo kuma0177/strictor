@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="Strictor: let your coding agents move fast, without breaking your rules">
+<title>Strictor</title>
+<rect width="1200" height="340" rx="16" fill="#0d1117"/>
+<g font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <text x="64" y="128" fill="#e6edf3" font-size="64" font-weight="700" letter-spacing="-1">strictor</text>
+  <text x="66" y="176" fill="#c9d1d9" font-size="24">Let your coding agents move fast,</text>
+  <text x="66" y="208" fill="#c9d1d9" font-size="24">without breaking your rules.</text>
+  <text x="66" y="262" fill="#8b949e" font-size="16">Plain-English rules → tested checks → enforced on every edit, commit and PR.</text>
+</g>
+
+<!-- flow: agent -> gate -> repo -->
+<g font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15">
+  <rect x="700" y="70" width="150" height="70" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="775" y="101" fill="#e6edf3" text-anchor="middle" font-weight="600">Coding agent</text>
+  <text x="775" y="123" fill="#8b949e" text-anchor="middle" font-size="13">writes code fast</text>
+
+  <rect x="700" y="200" width="150" height="70" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="775" y="231" fill="#e6edf3" text-anchor="middle" font-weight="600">Your rules</text>
+  <text x="775" y="253" fill="#8b949e" text-anchor="middle" font-size="13">.strictor/rules/*.toml</text>
+
+  <path d="M852 105 C 900 105, 900 160, 935 165" fill="none" stroke="#58a6ff" stroke-width="2"/>
+  <path d="M852 235 C 900 235, 900 180, 935 175" fill="none" stroke="#d2a8ff" stroke-width="2"/>
+
+  <!-- shield -->
+  <path d="M970 118 L1010 132 L1010 172 C1010 200, 990 216, 970 226 C950 216, 930 200, 930 172 L930 132 Z" fill="#1f6feb" fill-opacity="0.18" stroke="#58a6ff" stroke-width="2"/>
+  <path d="M953 172 L966 185 L990 158" fill="none" stroke="#3fb950" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="970" y="252" fill="#e6edf3" text-anchor="middle" font-weight="600">Strictor</text>
+  <text x="970" y="272" fill="#8b949e" text-anchor="middle" font-size="13">checks in milliseconds</text>
+
+  <line x1="1014" y1="170" x2="1050" y2="170" stroke="#3fb950" stroke-width="2"/>
+  <path d="M1044 164 L1052 170 L1044 176" fill="none" stroke="#3fb950" stroke-width="2"/>
+  <rect x="1056" y="135" width="104" height="70" rx="10" fill="#161b22" stroke="#3fb950"/>
+  <text x="1108" y="166" fill="#e6edf3" text-anchor="middle" font-weight="600">Your repo</text>
+  <text x="1108" y="188" fill="#3fb950" text-anchor="middle" font-size="13">only clean code</text>
+</g>
+</svg>

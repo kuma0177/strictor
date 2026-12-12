@@ -1,0 +1,252 @@
+"""Claude Code hooks and the git pre-commit gate.
+
+Layers, from softest to hardest:
+  1. post-edit  (Claude Code PostToolUse): after each Edit/Write, check that one file and tell the agent what to fix.
+  2. pre-tool   (Claude Code PreToolUse): stop the agent editing Strictor's own files or skipping git hooks.
+  3. stop       (Claude Code Stop): before the agent finishes, re-check every changed file.
+  4. pre-commit (git): block commits with violations, whoever or whatever made them.
+  5. CI:        `strictor check` in your pipeline, which nothing local can bypass.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shlex
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+from strictor import engine
+from strictor.paths import changed_files, find_root, skipped, to_rel
+from strictor.rules import load_rules
+
+HOOK_COMMAND_PREFIX = "strictor hook"
+GIT_HOOK_MARKER = "# managed-by: strictor"
+
+PROTECTED_GLOBS = (
+    re.compile(r"(^|/)\.strictor/"),
+    re.compile(r"(^|/)\.claude/settings(\.local)?\.json$"),
+    re.compile(r"(^|/)\.git/hooks/"),
+)
+
+BYPASS_PATTERNS = (
+    (re.compile(r"--no-verify\b"), "skips git hooks (--no-verify)"),
+    (re.compile(r"core\.hooksPath"), "redirects git hooks (core.hooksPath)"),
+)
+# Short commit options that take a value: everything after them in a cluster is that value.
+_COMMIT_VALUE_FLAGS = set("mFcCt")
+
+
+def _commit_skips_hooks(command: str) -> bool:
+    """True for `git commit -n`, including clusters like `-anm "msg"`, but not `-n` inside a message."""
+    for segment in re.split(r"&&|\|\||;|\|", command):
+        try:
+            tokens = shlex.split(segment)
+        except ValueError:
+            tokens = segment.split()
+        if "git" not in tokens or "commit" not in tokens[tokens.index("git"):]:
+            continue
+        args = tokens[tokens.index("commit", tokens.index("git")) + 1:]
+        skip_next = False
+        for tok in args:
+            if skip_next:
+                skip_next = False
+                continue
+            if tok == "--":
+                break
+            if tok.startswith("-") and not tok.startswith("--"):
+                for i, ch in enumerate(tok[1:]):
+                    if ch == "n":
+                        return True
+                    if ch in _COMMIT_VALUE_FLAGS:
+                        skip_next = i == len(tok) - 2  # value is the next token
+                        break
+    return False
+PROTECTED_IN_SHELL = re.compile(r"\.strictor/|\.claude/settings(\.local)?\.json|\.git/hooks")
+SHELL_WRITE = re.compile(r"((?<![\d&])>(?!&)|\btee\b|\bsed\s+-i|\brm\b|\bmv\b|\bcp\b|\bchmod\b|\btruncate\b|\bunlink\b|\bln\b)")
+
+
+def _read_event() -> dict:
+    try:
+        return json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError:
+        return {}
+
+
+def _root_for(event: dict) -> Path:
+    cwd = event.get("cwd")
+    return find_root(Path(cwd) if cwd else None)
+
+
+def _format_for_agent(violations: list[engine.Violation], heading: str) -> str:
+    lines = [heading]
+    for v in violations:
+        lines.append(f"- {v.path}:{v.line}  [{v.rule.id}] {v.rule.message or v.rule.rule}")
+        lines.append(f"    code: {v.snippet}")
+        lines.append(f"    rule: {v.rule.rule}")
+    lines.append("Fix these before continuing. Do not edit .strictor/ or disable hooks to get around them; "
+                 "if a rule is wrong, tell the human.")
+    return "\n".join(lines)
+
+
+def _deny(reason: str) -> int:
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }))
+    return 0
+
+
+def hook_pre_tool() -> int:
+    event = _read_event()
+    tool = event.get("tool_name", "")
+    tin = event.get("tool_input", {}) or {}
+    root = _root_for(event)
+    if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        target = tin.get("file_path") or tin.get("notebook_path") or ""
+        rel = to_rel(root, target) if target else ""
+        if any(p.search(rel) for p in PROTECTED_GLOBS):
+            return _deny(f"Strictor protects {rel}: agents may not change rules, hook settings or git hooks. "
+                         "Ask the human to make this change.")
+    elif tool == "Bash":
+        cmd = tin.get("command", "")
+        for pat, why in BYPASS_PATTERNS:
+            if pat.search(cmd):
+                return _deny(f"Strictor blocked a command that {why}. Fix the violations instead.")
+        if _commit_skips_hooks(cmd):
+            return _deny("Strictor blocked a command that skips git hooks (commit -n). Fix the violations instead.")
+        if PROTECTED_IN_SHELL.search(cmd) and SHELL_WRITE.search(cmd):
+            return _deny("Strictor blocked a shell command that changes its rules, hook settings or git hooks. "
+                         "Ask the human to make this change.")
+    return 0
+
+
+def hook_post_edit() -> int:
+    event = _read_event()
+    tin = event.get("tool_input", {}) or {}
+    target = tin.get("file_path") or tin.get("notebook_path")
+    if not target:
+        return 0
+    root = _root_for(event)
+    rel = to_rel(root, target)
+    if skipped(rel) or not (root / rel).is_file():
+        return 0
+    rules, _ = load_rules(root)
+    try:
+        found = engine.check_files(rules, root, [rel])
+    except engine.EngineUnavailable as exc:
+        print(f"strictor: {exc}", file=sys.stderr)
+        return 0
+    if not found:
+        return 0
+    print(_format_for_agent(found, f"Strictor found {len(found)} rule violation(s) in the file you just edited:"),
+          file=sys.stderr)
+    return 2
+
+
+def hook_stop() -> int:
+    event = _read_event()
+    if event.get("stop_hook_active"):
+        return 0  # already asked once this turn; don't loop
+    root = _root_for(event)
+    rules, _ = load_rules(root)
+    blocking = [r for r in rules if r.blocks]
+    if not blocking:
+        return 0
+    try:
+        found = engine.check_files(blocking, root, changed_files(root))
+    except engine.EngineUnavailable as exc:
+        print(f"strictor: {exc}", file=sys.stderr)
+        return 0
+    if not found:
+        return 0
+    print(_format_for_agent(found, f"Before you finish: {len(found)} blocking rule violation(s) remain in changed files:"),
+          file=sys.stderr)
+    return 2
+
+
+# ---------- install ----------
+
+
+def _strictor_hooks(command: str) -> dict:
+    def entry(sub: str, timeout: int = 30) -> dict:
+        return {"type": "command", "command": f"{command} {sub}", "timeout": timeout}
+
+    return {
+        "PreToolUse": [
+            {"matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [entry("pre-tool", 10)]},
+            {"matcher": "Bash", "hooks": [entry("pre-tool", 10)]},
+        ],
+        "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [entry("post-edit")]}],
+        "Stop": [{"hooks": [entry("stop", 60)]}],
+    }
+
+
+def _is_ours(group: dict) -> bool:
+    return any(" hook " in f" {h.get('command', '')} " and "strictor" in h.get("command", "")
+               for h in group.get("hooks", []))
+
+
+def install_claude(root: Path, command: str = "strictor", remove: bool = False) -> Path:
+    settings_path = root / ".claude" / "settings.json"
+    settings = {}
+    if settings_path.exists():
+        try:
+            settings = json.loads(settings_path.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"{settings_path} is not valid JSON ({exc}); fix it and run again.")
+    hooks = settings.setdefault("hooks", {})
+    for event in list(hooks):
+        hooks[event] = [g for g in hooks[event] if not _is_ours(g)]
+        if not hooks[event]:
+            del hooks[event]
+    if not remove:
+        for event, groups in _strictor_hooks(command + " hook").items():
+            hooks.setdefault(event, []).extend(groups)
+    if not hooks:
+        settings.pop("hooks", None)
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+    settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    return settings_path
+
+
+def _git_hooks_dir(root: Path) -> Path | None:
+    res = subprocess.run(["git", "rev-parse", "--git-path", "hooks"], cwd=root, capture_output=True, text=True)
+    if res.returncode != 0:
+        return None
+    path = Path(res.stdout.strip())
+    return path if path.is_absolute() else root / path
+
+
+def install_git(root: Path, command: str = "strictor", remove: bool = False) -> tuple[Path | None, str]:
+    """Returns (path, status) where status is installed, removed, exists-foreign or no-git."""
+    hooks_dir = _git_hooks_dir(root)
+    if hooks_dir is None:
+        return None, "no-git"
+    hook = hooks_dir / "pre-commit"
+    ours = hook.exists() and GIT_HOOK_MARKER in hook.read_text(encoding="utf-8", errors="replace")
+    if remove:
+        if ours:
+            hook.unlink()
+            return hook, "removed"
+        return hook, "absent"
+    if hook.exists() and not ours:
+        return hook, "exists-foreign"
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    first = command.split()[0]
+    hook.write_text(
+        "#!/bin/sh\n"
+        f"{GIT_HOOK_MARKER}\n"
+        f"if command -v {first} >/dev/null 2>&1; then\n"
+        f"  exec {command} check --staged\n"
+        "fi\n"
+        'echo "strictor: not installed on this machine, skipping rule check (CI will still run it)" >&2\n',
+        encoding="utf-8",
+    )
+    hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return hook, "installed"
