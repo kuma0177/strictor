@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs Strictor from this checkout (used by the Claude Code plugin), with no install step.
+# Needs Python 3.11+. Hooks never block the agent if Python can't be found.
+root=$(cd "$(dirname "$0")/.." && pwd)
+for py in python3.13 python3.12 python3.11 python3 python; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    PYTHONPATH="$root/src${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m strictor "$@"
+  fi
+done
+[ "$1" = "hook" ] && exit 0
+echo "strictor: needs Python 3.11 or newer on PATH" >&2
+exit 2

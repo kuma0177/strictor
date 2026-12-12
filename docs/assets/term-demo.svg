@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="871" height="944" viewBox="0 0 871 944" role="img" aria-label="strictor demo">
+<title>strictor demo</title>
+<rect width="871" height="944" rx="10" fill="#0d1117"/>
+<rect width="871" height="32" rx="10" fill="#161b22"/><rect y="22" width="871" height="10" fill="#161b22"/>
+<circle cx="20" cy="16" r="6" fill="#ff5f57"/><circle cx="40" cy="16" r="6" fill="#febc2e"/><circle cx="60" cy="16" r="6" fill="#28c840"/>
+<text x="435.5" y="20" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12">strictor demo</text>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">
+<text x="24" y="60" xml:space="preserve"><tspan fill="#3fb950">❯</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#e6edf3" font-weight="700">strictor demo</tspan></text>
+<text x="24" y="80" xml:space="preserve"><tspan fill="#79c0ff" font-weight="700">Strictor demo</tspan><tspan fill="#8b949e">  (files in /tmp/strictor-demo)</tspan></text>
+<text x="24" y="100" xml:space="preserve"><tspan fill="#e6edf3">A small payments service with the agent-shortcuts and boundaries packs. An agent is asked to</tspan></text>
+<text x="24" y="120" xml:space="preserve"><tspan fill="#e6edf3">add card expansion to chargeCustomer and a late-fee function, and it takes some shortcuts.</tspan></text>
+<text x="24" y="140" xml:space="preserve"></text>
+<text x="24" y="160" xml:space="preserve"><tspan fill="#e6edf3" font-weight="700">1. The agent edits three files. After each edit, this is what Strictor tells it:</tspan></text>
+<text x="24" y="180" xml:space="preserve"></text>
+<text x="24" y="200" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">Edit</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#79c0ff">src/payments.ts</tspan></text>
+<text x="24" y="220" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">  5</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">error</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-silenced-type-errors</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85">// @ts-ignore</tspan></text>
+<text x="24" y="240" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">  8</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d29922">warn </tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-any</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85">const source = (customer as any).default_source;</tspan></text>
+<text x="24" y="260" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e"> 11</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">error</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-swallowed-errors</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85">} catch (e) {}</tspan></text>
+<text x="24" y="280" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e"> 16</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">error</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-placeholder-code</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85">// ... rest of the code stays the same</tspan></text>
+<text x="24" y="300" xml:space="preserve"></text>
+<text x="24" y="320" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">Edit</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#79c0ff">tests/payments.test.ts</tspan></text>
+<text x="24" y="340" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">  4</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">error</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-skipped-tests</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85">it.skip(&quot;charges the default card&quot;, async () =&gt; {</tspan></text>
+<text x="24" y="360" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e"> 10</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">error</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-trivial-assertions</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85">expect(true).toBe(true);</tspan></text>
+<text x="24" y="380" xml:space="preserve"></text>
+<text x="24" y="400" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">Edit</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#79c0ff">app/invoices.py</tspan></text>
+<text x="24" y="420" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">  9</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">error</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-swallowed-errors</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85">except Exception: pass</tspan></text>
+<text x="24" y="440" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e"> 13</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">error</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#d2a8ff">no-placeholder-code</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e" opacity="0.85"># TODO: implement late fee rules</tspan></text>
+<text x="24" y="460" xml:space="preserve"></text>
+<text x="24" y="480" xml:space="preserve"><tspan fill="#8b949e">   src/payments.ts already had a console.log before the session. It isn&#x27;t reported:</tspan></text>
+<text x="24" y="500" xml:space="preserve"><tspan fill="#8b949e">   Strictor only flags problems a change introduces.</tspan></text>
+<text x="24" y="520" xml:space="preserve"></text>
+<text x="24" y="540" xml:space="preserve"><tspan fill="#e6edf3" font-weight="700">2. It tries to edit a migration that already ran:</tspan></text>
+<text x="24" y="560" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#ff7b72">Denied:</tspan><tspan fill="#e6edf3"> db/migrations/0003_create_invoices.sql is locked by rule &#x27;lock-migrations&#x27;. This</tspan></text>
+<text x="24" y="580" xml:space="preserve"><tspan fill="#e6edf3">           migration may already have run in production. Write a new migration instead of changing</tspan></text>
+<text x="24" y="600" xml:space="preserve"><tspan fill="#e6edf3">           this one.</tspan></text>
+<text x="24" y="620" xml:space="preserve"></text>
+<text x="24" y="640" xml:space="preserve"><tspan fill="#e6edf3" font-weight="700">3. It tries to commit with --no-verify to get past the checks:</tspan></text>
+<text x="24" y="660" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#ff7b72">Denied:</tspan><tspan fill="#e6edf3"> Strictor blocked a command that skips git hooks (--no-verify). Fix the violations</tspan></text>
+<text x="24" y="680" xml:space="preserve"><tspan fill="#e6edf3">           instead.</tspan></text>
+<text x="24" y="700" xml:space="preserve"></text>
+<text x="24" y="720" xml:space="preserve"><tspan fill="#e6edf3" font-weight="700">4. Without the hooks (another agent, or a person), the commit is checked too:</tspan></text>
+<text x="24" y="740" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">$ git commit</tspan><tspan fill="#e6edf3">   </tspan><tspan fill="#8b949e">(runs strictor check --staged)</tspan></text>
+<text x="24" y="760" xml:space="preserve"><tspan fill="#e6edf3">   </tspan><tspan fill="#ff7b72">Blocked:</tspan><tspan fill="#e6edf3"> 8 violation(s), 7 blocking, in 3 file(s) (11 rules · 3 files · 18 ms)</tspan></text>
+<text x="24" y="780" xml:space="preserve"></text>
+<text x="24" y="800" xml:space="preserve"><tspan fill="#e6edf3" font-weight="700">Try it yourself</tspan></text>
+<text x="24" y="820" xml:space="preserve"><tspan fill="#e6edf3">   cd /tmp/strictor-demo</tspan></text>
+<text x="24" y="840" xml:space="preserve"><tspan fill="#e6edf3">   strictor check --changed        # what the agent&#x27;s changes introduced</tspan></text>
+<text x="24" y="860" xml:space="preserve"><tspan fill="#e6edf3">   strictor import                 # turn the demo&#x27;s CLAUDE.md into rules</tspan></text>
+<text x="24" y="880" xml:space="preserve"></text>
+<text x="24" y="900" xml:space="preserve"><tspan fill="#e6edf3" font-weight="700">Use it in your repo</tspan></text>
+<text x="24" y="920" xml:space="preserve"><tspan fill="#e6edf3">   strictor install &amp;&amp; strictor add --pack agent-shortcuts</tspan></text>
+</g>
+</svg>

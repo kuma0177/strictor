@@ -82,3 +82,21 @@ def test_init_in_empty_folder(tmp_path, monkeypatch):
     assert main(["init"]) == 0
     assert (tmp_path / ".strictor/rules/no-hardcoded-secrets.toml").exists()
     assert main(["test"]) == 0
+
+
+def test_changed_reports_only_new_and_all_shows_old(demo, capsys):
+    path = demo / "src/billing/invoices.ts"
+    path.write_text(path.read_text() + '\nexport const all = () => db.query("SELECT 1");\n')
+    capsys.readouterr()
+    assert main(["check", "--changed", "--format", "json"]) == 1
+    lines = {v["line"] for v in json.loads(capsys.readouterr().out)["violations"] if v["rule"] == "billing-tenant-filter"}
+    assert lines == {23}
+    main(["check", "--changed", "--all", "--format", "json"])
+    lines = {v["line"] for v in json.loads(capsys.readouterr().out)["violations"] if v["rule"] == "billing-tenant-filter"}
+    assert lines == {13, 23}
+
+
+def test_moving_old_code_is_not_new(demo):
+    path = demo / "src/billing/invoices.ts"
+    path.write_text("// moved things around\n\n" + path.read_text())
+    assert main(["check", "--changed"]) == 0

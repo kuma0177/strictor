@@ -1,0 +1,11 @@
+{
+  "name": "strictor",
+  "displayName": "Strictor",
+  "version": "0.2.0",
+  "description": "Checks Claude Code's edits against your repo's rules: skipped tests, @ts-ignore, placeholder code, swallowed errors, locked files. Reports only problems the agent introduces. Active only in repos with a .strictor/ folder.",
+  "author": { "name": "Piyush Kumar" },
+  "homepage": "https://github.com/kuma0177/strictor",
+  "repository": "https://github.com/kuma0177/strictor",
+  "license": "MIT",
+  "keywords": ["guardrails", "rules", "tests", "lint", "pre-commit"]
+}

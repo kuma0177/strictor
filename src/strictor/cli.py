@@ -8,10 +8,11 @@ import sys
 import time
 from pathlib import Path
 
-from strictor import __version__, engine, hooks, scan
+from strictor import __version__, engine, events, hooks, scan
 from strictor.packs import PACKS, pack_rules, pack_text
-from strictor.paths import (STRICTOR_DIR, all_files, changed_files, files_changed_since, find_root, in_scope,
-                            is_git_repo, modified_existing, rules_dir, staged_content, staged_files, to_rel)
+from strictor.paths import (STRICTOR_DIR, all_files, changed_files, content_at, files_changed_since, find_root,
+                            has_head, in_scope, is_git_repo, merge_base, modified_existing, rules_dir,
+                            staged_content, staged_files, to_rel)
 from strictor.rules import Rule, RuleError, from_dict, load_rules, save_rule, slugify, to_toml
 from strictor.ui import color, err, fail, ok, out, table, warn
 
@@ -196,21 +197,25 @@ def cmd_check(args) -> int:
         rules = [r for r in rules if r.id in args.rule]
     start = time.perf_counter()
     reader = None
+    old_ref: str | None = None  # compare with this version and report only new violations
     modified: list[tuple[str, str]] = []
     if args.staged:
         files = staged_files(root)
         def reader(rel: str) -> str:
             return staged_content(root, rel) or ""
         modified = modified_existing(root, "staged")
+        old_ref = "HEAD" if has_head(root) else None
     elif args.changed:
         files = changed_files(root)
         modified = modified_existing(root, "changed")
+        old_ref = "HEAD" if has_head(root) else None
     elif args.base:
         files = files_changed_since(root, args.base)
         if files is None:
             fail(f"git could not compare with '{args.base}'. In CI, fetch full history (actions/checkout: fetch-depth: 0).")
             return 2
         modified = modified_existing(root, "base", args.base)
+        old_ref = merge_base(root, args.base)
     elif args.paths:
         files = []
         for p in args.paths:
@@ -225,6 +230,11 @@ def cmd_check(args) -> int:
         files = all_files(root)
     try:
         violations = engine.check_files(rules, root, files, reader)
+        incremental = bool(args.staged or args.changed or args.base)
+        if incremental and not args.all:
+            ref = old_ref
+            violations = engine.only_new(violations, rules,
+                                         (lambda rel: content_at(root, ref, rel)) if ref else (lambda rel: None))
     except engine.EngineUnavailable as exc:
         fail(str(exc))
         return 2
@@ -242,9 +252,14 @@ def cmd_check(args) -> int:
             print(f"::{level} file={v.path},line={v.line},col={v.col},title=strictor {v.rule.id}::{msg}")
         _print_violations(violations, rules, len(files), elapsed)
     else:
-        if args.staged and violations:
-            out(color("strictor: commit blocked by rule violations in staged changes", "bold"))
+        if args.staged and blocking:
+            out(color("strictor: commit blocked by new rule violations in staged changes", "bold"))
+            events.log(root, "commit-blocked", [{"rule": v.rule.id, "path": v.path, "line": v.line}
+                                                for v in violations if v.rule.blocks])
         _print_violations(violations, rules, len(files), elapsed)
+        if not incremental and violations:
+            out(color("This shows every problem in the repo. Hooks, commits and `--changed`/`--base` only report "
+                      "problems a change introduces.", "gray"))
         if args.staged and blocking:
             if any(v.rule.is_lock and v.rule.blocks for v in violations):
                 out(color("Locked files: undo with `git restore --staged --worktree <file>`. If the change is "
@@ -431,6 +446,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--staged", action="store_true", help="check staged changes (used by the pre-commit gate)")
     g.add_argument("--changed", action="store_true", help="check files changed since the last commit")
     g.add_argument("--base", metavar="REF", help="check files changed since REF, e.g. origin/main (for pull requests)")
+    s.add_argument("--all", action="store_true",
+                   help="with --staged/--changed/--base, also report problems that were already there")
     s.add_argument("--rule", action="append", help="only this rule id (repeatable)")
     s.add_argument("--format", choices=["text", "json", "github"], default="text")
     s.set_defaults(func=cmd_check)
@@ -456,6 +473,30 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="high")
     s.add_argument("--format", choices=["text", "json", "github"], default="text")
     s.set_defaults(func=cmd_scan_agents)
+
+    from strictor import commands
+
+    s = sub.add_parser("demo", help="see Strictor catch an agent's shortcuts in a throwaway repo")
+    s.add_argument("--dir", help="where to create the demo repo (default: a temp folder)")
+    s.set_defaults(func=commands.cmd_demo)
+
+    s = sub.add_parser("import", help="turn CLAUDE.md / AGENTS.md / Cursor rules into Strictor rules")
+    s.add_argument("files", nargs="*", help="instruction files (default: find them)")
+    s.add_argument("--add", action="store_true", help="add matching pack rules and draft custom checks")
+    s.add_argument("--yes", "-y", action="store_true", help="with --add, save drafted checks without asking")
+    s.set_defaults(func=commands.cmd_import)
+
+    s = sub.add_parser("doctor", help="check that Strictor is set up correctly")
+    s.set_defaults(func=commands.cmd_doctor)
+
+    s = sub.add_parser("explain", help="show what a rule checks, where, and its examples")
+    s.add_argument("rule_id")
+    s.set_defaults(func=commands.cmd_explain)
+
+    s = sub.add_parser("report", help="what Strictor caught recently")
+    s.add_argument("--days", type=int, default=7)
+    s.add_argument("--format", choices=["text", "json"], default="text")
+    s.set_defaults(func=commands.cmd_report)
 
     s = sub.add_parser("hook", help="(internal) called by Claude Code hooks")
     s.add_argument("event", choices=["pre-tool", "post-edit", "stop"])

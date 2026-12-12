@@ -148,6 +148,37 @@ class ExampleResult:
     ok: bool
 
 
+def only_new(violations: list[Violation], rules: list[Rule], old_reader) -> list[Violation]:
+    """Drop violations that were already in the previous version of the file.
+
+    `old_reader(rel)` returns the previous content, or None for a new file (everything in it is new).
+    Matching is by rule and line text, not line number, so code moving around doesn't count as new.
+    """
+    from collections import Counter
+
+    by_path: dict[str, list[Violation]] = {}
+    for v in violations:
+        by_path.setdefault(v.path, []).append(v)
+    kept: list[Violation] = []
+    for path, items in by_path.items():
+        old = old_reader(path)
+        if old is None:
+            kept.extend(items)
+            continue
+        seen: Counter = Counter()
+        for rule in {v.rule.id: v.rule for v in items}.values():
+            for old_v in check_text(rule, old, path):
+                seen[(rule.id, old_v.snippet)] += 1
+        for v in items:
+            key = (v.rule.id, v.snippet)
+            if seen[key] > 0:
+                seen[key] -= 1
+            else:
+                kept.append(v)
+    kept.sort(key=lambda v: (v.path, v.line, v.col, v.rule.id))
+    return kept
+
+
 def check_locked(rules: list[Rule], modified: list[tuple[str, str]]) -> list[Violation]:
     """Violations for files covered by lock rules that were modified, deleted or renamed."""
     what = {"M": "modified a locked file", "D": "deleted a locked file", "R": "renamed a locked file"}

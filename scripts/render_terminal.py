@@ -11,7 +11,9 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -88,11 +90,25 @@ def main() -> None:
         "term-check.svg": ("strictor check", run(["check"]), "strictor check: the demo repo"),
         "term-scan.svg": ("strictor scan-agents", run(["scan-agents"]), "strictor scan-agents: security pack"),
     }
-    event = json.dumps({"cwd": str(DEMO), "tool_name": "Edit",
-                        "tool_input": {"file_path": str(DEMO / "src/billing/invoices.ts")}})
-    agent = run(["hook", "post-edit"], stdin=event, stderr=True)
-    shots["term-agent.svg"] = ("# Claude edits src/billing/invoices.ts, then sees:", agent,
-                               "What the agent reads after its edit")
+    # The hook reports only what an edit introduces, so replay an edit in a throwaway git copy of the demo.
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp) / "saas-api"
+        shutil.copytree(DEMO, work)
+        git = ["git", "-c", "user.email=d@d", "-c", "user.name=d"]
+        subprocess.run([*git, "init", "-q"], cwd=work, check=True)
+        subprocess.run([*git, "add", "-A"], cwd=work, check=True)
+        subprocess.run([*git, "commit", "-qm", "init", "--no-verify"], cwd=work, check=True)
+        target = work / "src/billing/invoices.ts"
+        target.write_text(target.read_text() + '\nexport async function listInvoices() {\n'
+                          '  return db.query("SELECT * FROM invoices ORDER BY created_at DESC");\n}\n')
+        event = json.dumps({"cwd": str(work), "tool_name": "Edit", "tool_input": {"file_path": str(target)}})
+        agent = run(["hook", "post-edit"], stdin=event, stderr=True, cwd=work)
+        shots["term-agent.svg"] = ("# Claude adds listInvoices() to src/billing/invoices.ts, then reads:", agent,
+                                   "What the agent reads after its edit")
+        demo_dir = Path(tmp) / "strictor-demo"
+        demo = run(["demo", "--dir", str(demo_dir)], cwd=Path(tmp))
+        shots["term-demo.svg"] = ("strictor demo", demo.replace(str(demo_dir), "/tmp/strictor-demo"),
+                                  "strictor demo")
     shots["term-shortcuts.svg"] = ("strictor check", run(["check"], cwd=SESSION),
                                    "strictor check: code from an agent session")
     mig = SESSION / "db/migrations/0003_create_invoices.sql"

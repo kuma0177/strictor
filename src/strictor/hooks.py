@@ -16,8 +16,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from strictor import engine
-from strictor.paths import changed_files, find_root, modified_existing, skipped, to_rel
+from strictor import engine, events
+from strictor.paths import (STRICTOR_DIR, changed_files, content_at, find_root, has_head, modified_existing,
+                            skipped, to_rel)
 from strictor.rules import load_rules
 
 HOOK_COMMAND_PREFIX = "strictor hook"
@@ -89,6 +90,22 @@ def _format_for_agent(violations: list[engine.Violation], heading: str) -> str:
     return "\n".join(lines)
 
 
+def _enabled(root: Path) -> bool:
+    """Hooks only act in projects that use Strictor, so a user-wide plugin install is harmless elsewhere."""
+    return (root / STRICTOR_DIR).is_dir()
+
+
+def _old_reader(root: Path):
+    """Previous version of a file (at HEAD), or None if it's new. Without commits, everything is new."""
+    if not has_head(root):
+        return lambda rel: None
+    return lambda rel: content_at(root, "HEAD", rel)
+
+
+def _items(violations) -> list[dict]:
+    return [{"rule": v.rule.id, "path": v.path, "line": v.line} for v in violations]
+
+
 def _deny(reason: str) -> int:
     print(json.dumps({
         "hookSpecificOutput": {
@@ -105,26 +122,38 @@ def hook_pre_tool() -> int:
     tool = event.get("tool_name", "")
     tin = event.get("tool_input", {}) or {}
     root = _root_for(event)
+    if not _enabled(root):
+        return 0
+    reason = _pre_tool_reason(root, tool, tin)
+    if reason:
+        events.log(root, "edit-denied", [{"rule": reason[0], "path": reason[1]}])
+        return _deny(reason[2])
+    return 0
+
+
+def _pre_tool_reason(root: Path, tool: str, tin: dict) -> tuple[str, str, str] | None:
+    """(rule or reason id, path or command, message) for a denied tool call, else None."""
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         target = tin.get("file_path") or tin.get("notebook_path") or ""
         rel = to_rel(root, target) if target else ""
         if any(p.search(rel) for p in PROTECTED_GLOBS):
-            return _deny(f"Strictor protects {rel}: agents may not change rules, hook settings or git hooks. "
-                         "Ask the human to make this change.")
+            return ("protected-file", rel, f"Strictor protects {rel}: agents may not change rules, hook settings "
+                    "or git hooks. Ask the human to make this change.")
         if rel and (root / rel).is_file():
             lock = engine.locked_by(load_rules(root)[0], rel)
             if lock:
-                return _deny(f"{rel} is locked by rule '{lock.id}'. {lock.message or lock.rule}")
+                return (lock.id, rel, f"{rel} is locked by rule '{lock.id}'. {lock.message or lock.rule}")
     elif tool == "Bash":
         cmd = tin.get("command", "")
         for pat, why in BYPASS_PATTERNS:
             if pat.search(cmd):
-                return _deny(f"Strictor blocked a command that {why}. Fix the violations instead.")
+                return ("skip-hooks", cmd[:80], f"Strictor blocked a command that {why}. Fix the violations instead.")
         if _commit_skips_hooks(cmd):
-            return _deny("Strictor blocked a command that skips git hooks (commit -n). Fix the violations instead.")
+            return ("skip-hooks", cmd[:80],
+                    "Strictor blocked a command that skips git hooks (commit -n). Fix the violations instead.")
         if PROTECTED_IN_SHELL.search(cmd) and SHELL_WRITE.search(cmd):
-            return _deny("Strictor blocked a shell command that changes its rules, hook settings or git hooks. "
-                         "Ask the human to make this change.")
+            return ("protected-file", cmd[:80], "Strictor blocked a shell command that changes its rules, hook "
+                    "settings or git hooks. Ask the human to make this change.")
         if SHELL_WRITE.search(cmd):
             lock_rules = [r for r in load_rules(root)[0] if r.is_lock]
             if lock_rules:
@@ -137,8 +166,8 @@ def hook_pre_tool() -> int:
                     if (root / rel).is_file():
                         lock = engine.locked_by(lock_rules, rel)
                         if lock:
-                            return _deny(f"{rel} is locked by rule '{lock.id}'. {lock.message or lock.rule}")
-    return 0
+                            return (lock.id, rel, f"{rel} is locked by rule '{lock.id}'. {lock.message or lock.rule}")
+    return None
 
 
 def hook_post_edit() -> int:
@@ -148,18 +177,21 @@ def hook_post_edit() -> int:
     if not target:
         return 0
     root = _root_for(event)
+    if not _enabled(root):
+        return 0
     rel = to_rel(root, target)
     if skipped(rel) or not (root / rel).is_file():
         return 0
     rules, _ = load_rules(root)
     try:
-        found = engine.check_files(rules, root, [rel])
+        found = engine.only_new(engine.check_files(rules, root, [rel]), rules, _old_reader(root))
     except engine.EngineUnavailable as exc:
         print(f"strictor: {exc}", file=sys.stderr)
         return 0
     if not found:
         return 0
-    print(_format_for_agent(found, f"Strictor found {len(found)} rule violation(s) in the file you just edited:"),
+    events.log(root, "edit-feedback", _items(found))
+    print(_format_for_agent(found, f"Strictor found {len(found)} new rule violation(s) in the file you just edited:"),
           file=sys.stderr)
     return 2
 
@@ -169,10 +201,13 @@ def hook_stop() -> int:
     if event.get("stop_hook_active"):
         return 0  # already asked once this turn; don't loop
     root = _root_for(event)
+    if not _enabled(root):
+        return 0
     rules, _ = load_rules(root)
     blocking = [r for r in rules if r.blocks]
     try:
         found = engine.check_files(blocking, root, changed_files(root)) if blocking else []
+        found = engine.only_new(found, blocking, _old_reader(root))
     except engine.EngineUnavailable as exc:
         print(f"strictor: {exc}", file=sys.stderr)
         found = []
@@ -180,6 +215,7 @@ def hook_stop() -> int:
     found += engine.check_locked(rules, modified_existing(root, "changed"))
     if not found:
         return 0
+    events.log(root, "stop-sent-back", _items(found))
     print(_format_for_agent(found, f"Before you finish: {len(found)} blocking rule violation(s) remain in changed files:"),
           file=sys.stderr)
     return 2
@@ -236,6 +272,16 @@ def _git_hooks_dir(root: Path) -> Path | None:
         return None
     path = Path(res.stdout.strip())
     return path if path.is_absolute() else root / path
+
+
+def git_hook_status(root: Path) -> str:
+    """installed (ours or calls strictor), foreign, or absent."""
+    hooks_dir = _git_hooks_dir(root)
+    hook = hooks_dir / "pre-commit" if hooks_dir else None
+    if hook is None or not hook.exists():
+        return "absent"
+    text = hook.read_text(encoding="utf-8", errors="replace")
+    return "installed" if GIT_HOOK_MARKER in text or "strictor check" in text else "foreign"
 
 
 def install_git(root: Path, command: str = "strictor", remove: bool = False) -> tuple[Path | None, str]:

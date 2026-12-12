@@ -105,6 +105,28 @@ def modified_existing(root: Path, mode: str, base: str | None = None) -> list[tu
     return _parse_name_status(_git(args, cwd=root) or "")
 
 
+def content_at(root: Path, ref: str, rel: str) -> str | None:
+    """A file's content at a git ref (e.g. HEAD), or None if it didn't exist there."""
+    return _git(["show", f"{ref}:./{rel}"], cwd=root)
+
+
+def merge_base(root: Path, base: str) -> str | None:
+    out = _git(["merge-base", base, "HEAD"], cwd=root)
+    return out.strip() if out else None
+
+
+def has_head(root: Path) -> bool:
+    return _git(["rev-parse", "--verify", "HEAD"], cwd=root) is not None
+
+
+def git_dir(root: Path) -> Path | None:
+    out = _git(["rev-parse", "--git-dir"], cwd=root)
+    if not out:
+        return None
+    path = Path(out.strip())
+    return path if path.is_absolute() else root / path
+
+
 def files_changed_since(root: Path, base: str) -> list[str] | None:
     """Added, copied, modified or renamed files between the merge base with `base` and HEAD. None if git fails."""
     listed = _git(["diff", "--name-only", "--relative", "--diff-filter=ACMR", f"{base}...HEAD"], cwd=root)

@@ -23,6 +23,12 @@ Goal for v0.1: a developer can write a rule, see it tested against examples, and
 | `strictor add --from-commit <sha>` | Not started |
 | Packs for specific stacks (Stripe, Prisma multi-tenancy, Next.js auth) | Not started |
 | Codex and Cursor hook adapters | Not started |
+| Report only problems a change introduces (hooks, commit, `--changed`, `--base`) | Done |
+| `strictor demo`, `doctor`, `explain`, `report` | Done |
+| `strictor import` from CLAUDE.md, AGENTS.md, Cursor and Copilot rules | Done (keyword matching) |
+| Claude Code plugin and marketplace | Done, passes `claude plugin validate`; not yet tried in a live session |
+| GitHub Action (`uses: kuma0177/strictor@main`) | Done, not yet run on a real pull request |
+| PyPI release workflow | Ready; needs a trusted publisher set up on pypi.org |
 | Benchmark | Not started |
 
 ## Next

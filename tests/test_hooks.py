@@ -14,11 +14,16 @@ def run(monkeypatch, capsys, fn, event):
     return code, cap.out, cap.err
 
 
-def test_post_edit_reports_violations(demo, monkeypatch, capsys):
-    ev = {"cwd": str(demo), "tool_name": "Edit", "tool_input": {"file_path": str(demo / "src/billing/invoices.ts")}}
+def test_post_edit_reports_only_new_violations(demo, monkeypatch, capsys):
+    path = demo / "src/billing/invoices.ts"
+    ev = {"cwd": str(demo), "tool_name": "Edit", "tool_input": {"file_path": str(path)}}
+    # The demo file already has a violation at HEAD: not the agent's doing, so nothing is reported.
+    assert run(monkeypatch, capsys, hooks.hook_post_edit, ev)[0] == 0
+    path.write_text(path.read_text() + '\nexport const all = () => db.query("SELECT * FROM invoices");\n')
     code, _, err = run(monkeypatch, capsys, hooks.hook_post_edit, ev)
     assert code == 2
-    assert "billing-tenant-filter" in err and "invoices.ts:13" in err
+    assert "billing-tenant-filter" in err and "invoices.ts:23" in err
+    assert "invoices.ts:13" not in err
 
 
 def test_post_edit_clean_file(demo, monkeypatch, capsys):
@@ -51,10 +56,17 @@ def test_pre_tool_bash(demo, monkeypatch, capsys, cmd, denied):
 
 
 def test_stop_checks_changed_files_once(demo, monkeypatch, capsys):
-    (demo / "src/routes/reports.ts").write_text("export const x = 1;\n")
+    (demo / "src/routes/new.ts").write_text("export const x = 1;\n")  # new route file without requireAuth
     code, _, err = run(monkeypatch, capsys, hooks.hook_stop, {"cwd": str(demo)})
-    assert code == 2 and "routes-require-auth" in err
+    assert code == 2 and "routes-require-auth" in err and "new.ts" in err
+    assert "reports.ts" not in err  # already broken before this change
     assert run(monkeypatch, capsys, hooks.hook_stop, {"cwd": str(demo), "stop_hook_active": True})[0] == 0
+
+
+def test_hooks_do_nothing_without_strictor(tmp_path, monkeypatch, capsys):
+    ev = {"cwd": str(tmp_path), "tool_name": "Edit", "tool_input": {"file_path": str(tmp_path / ".claude/settings.json")}}
+    assert run(monkeypatch, capsys, hooks.hook_pre_tool, ev) == (0, "", "")
+    assert run(monkeypatch, capsys, hooks.hook_stop, {"cwd": str(tmp_path)})[0] == 0
 
 
 def test_stop_ignores_unchanged_files(demo, monkeypatch, capsys):

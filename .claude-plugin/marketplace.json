@@ -1,0 +1,12 @@
+{
+  "name": "strictor",
+  "owner": { "name": "Piyush Kumar", "url": "https://github.com/kuma0177" },
+  "description": "Strictor: check coding agents' edits against your repo's rules.",
+  "plugins": [
+    {
+      "name": "strictor",
+      "source": "./",
+      "description": "Checks Claude Code's edits against your repo's rules, and blocks edits to locked files."
+    }
+  ]
+}
