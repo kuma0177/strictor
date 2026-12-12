@@ -10,9 +10,16 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Piyush Kumar" }]
-keywords = ["ai", "coding-agents", "claude-code", "guardrails", "pre-commit", "static-analysis", "security"]
+keywords = ["ai", "coding-agents", "claude-code", "agentic-coding", "guardrails", "pre-commit", "linter", "static-analysis"]
 classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Environment :: Console",
   "Topic :: Software Development :: Quality Assurance",
 ]
@@ -20,6 +27,9 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/kuma0177/strictor"
+Documentation = "https://github.com/kuma0177/strictor/blob/main/docs/REFERENCE.md"
+Issues = "https://github.com/kuma0177/strictor/issues"
+Changelog = "https://github.com/kuma0177/strictor/blob/main/CHANGELOG.md"
 
 [project.scripts]
 strictor = "strictor.cli:main"

@@ -211,7 +211,7 @@ Or use the action in this repo, which runs `strictor test`, `strictor check --ba
 ```yaml
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }
-- uses: kuma0177/strictor@main
+- uses: kuma0177/strictor@v0.2.0
   with:
     scan-agents: "true"      # default
     python-version: "3.12"   # default

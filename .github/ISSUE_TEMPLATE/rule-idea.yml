@@ -1,0 +1,21 @@
+name: Rule or pack idea
+description: A shortcut agents take, or a rule your team needs
+labels: ["rules", "idea"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What the agent does
+      description: Describe the shortcut or mistake, ideally with a real example.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Code that should be flagged, and similar code that shouldn't
+      render: text
+  - type: input
+    id: stack
+    attributes:
+      label: Language or framework
+      placeholder: TypeScript + Prisma

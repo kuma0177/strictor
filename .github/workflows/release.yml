@@ -1,10 +1,10 @@
 name: release
 
-# Publishes to PyPI when a tag like v0.2.0 is pushed. One-time setup: add this repo as a
-# trusted publisher for the `strictor` project on pypi.org (workflow: release.yml, environment: pypi).
+# Publishes the current main to PyPI. Run it from the Actions tab ("Run workflow") after a release.
+# One-time setup on pypi.org: add a trusted publisher for the `strictor` project with this repository,
+# workflow `release.yml` and environment `pypi`. Until then, this workflow fails if run.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 jobs:
   publish:

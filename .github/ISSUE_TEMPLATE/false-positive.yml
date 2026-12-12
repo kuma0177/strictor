@@ -1,0 +1,32 @@
+name: Wrong result
+description: A rule flagged correct code, or missed a problem it should catch
+labels: ["rules"]
+body:
+  - type: input
+    id: rule
+    attributes:
+      label: Rule id
+      placeholder: no-swallowed-errors
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened
+      options:
+        - It flagged code that is fine
+        - It missed code it should have flagged
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The code
+      description: The line or few lines involved. This becomes a test case.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: strictor --version

@@ -4,6 +4,10 @@
 
 # Strictor
 
+[![CI](https://github.com/kuma0177/strictor/actions/workflows/ci.yml/badge.svg)](https://github.com/kuma0177/strictor/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+
 Coding agents take shortcuts when they're trying to finish a task: they skip the failing test, add `@ts-ignore`, swallow the error, or edit a migration that already ran. Strictor catches these as the agent works. It checks each file after Claude Code edits it and tells the agent what to fix, blocks edits to files you've locked, and runs the same checks at commit time and in CI.
 
 It only reports problems a change introduces, so you can add it to an existing codebase without a wall of old warnings. Rules are small TOML files in your repo; Strictor ships with ready-made packs and can start from the rules already in your `CLAUDE.md`. Checks are regexes, so they run in milliseconds without a network connection.
@@ -106,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: kuma0177/strictor@main
+      - uses: kuma0177/strictor@v0.2.0
 ```
 
 The action checks only what the pull request changed (plus any locked files it touched), annotates the diff, and scans the repo's agent configuration.
@@ -173,4 +177,8 @@ python scripts/render_terminal.py   # regenerate the terminal images in docs/ass
 claude --plugin-dir .               # try the plugin from this checkout
 ```
 
-[docs/MVP_PLAN.md](docs/MVP_PLAN.md) has what's done and what's next. MIT licensed.
+## Contributing
+
+The most useful help right now: [report a rule that flagged correct code or missed a shortcut](https://github.com/kuma0177/strictor/issues/new?template=false-positive.yml), [suggest a rule](https://github.com/kuma0177/strictor/issues/new?template=rule-idea.yml), or contribute a pack for your stack. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [roadmap](ROADMAP.md).
+
+MIT licensed.
